@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="hero">
+  <div class="poster">
+    <h1 class="exploded"><span class="x1">What do you want to</span> <span class="x2">listen</span> <span class="x3">to?</span></h1>
+    <svg class="object" viewBox="0 0 120 140" aria-hidden="true">
+      <!-- a concrete block with coloured protrusions, standing in for a 3D product render -->
+      <defs>
+        <filter id="grain" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" result="n"/>
+          <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0" result="g"/>
+          <feComposite in="g" in2="SourceGraphic" operator="in"/>
+          <feBlend in="SourceGraphic" mode="multiply"/>
+        </filter>
+      </defs>
+      <g filter="url(#grain)">
+        <path d="M60 40 L104 62 L60 84 L16 62 Z" fill="#d9d6d0"/>
+        <path d="M16 62 L60 84 L60 132 L16 110 Z" fill="#a9a59e"/>
+        <path d="M104 62 L60 84 L60 132 L104 110 Z" fill="#8c8881"/>
+        <path d="M70 22 L92 33 L92 55 L70 66 L70 44 L48 33 Z" fill="#b8f0ae"/>
+        <path d="M48 33 L70 44 L70 66 L48 55 Z" fill="#9ddc92"/>
+        <path d="M70 44 L92 33 L92 55 L70 66 Z" fill="#86c47b"/>
+        <path d="M30 76 L44 83 L44 99 L30 92 Z" fill="#f2e600"/>
+        <path d="M30 76 L22 72 L22 88 L30 92 Z" fill="#d4c800"/>
+        <path d="M22 72 L30 76 L44 83 L36 79 Z" fill="#fff35a"/>
+        <circle cx="82" cy="97" r="9" fill="#ff8fc7"/><circle cx="80" cy="95" r="3" fill="#ffc2e1"/>
+      </g>
+    </svg>
+    <svg class="woodcut" viewBox="0 0 100 100" aria-hidden="true">
+      <!-- woodcut megaphone: solid black block with carved highlights -->
+      <path d="M14 40 L52 22 L52 78 L14 60 Z" fill="#151311"/>
+      <rect x="6" y="40" width="10" height="20" fill="#151311"/>
+      <path d="M22 66 L28 86 L38 86 L33 70 Z" fill="#151311"/>
+      <path d="M20 45 L46 32 M20 50 L46 44 M20 55 L46 56" stroke="#FFD700" stroke-width="2.2" stroke-linecap="square"/>
+      <path d="M62 34 L82 22 M64 50 L90 50 M62 66 L82 78" stroke="#FF0000" stroke-width="6" stroke-linecap="square"/>
+    </svg>
+  </div>
+  <div class="patch" aria-hidden="true">
+    <span class="jack"><i></i>URL IN</span>
+    <svg viewBox="0 0 200 34" preserveAspectRatio="none"><path class="cable" d="M2 8 C 60 40, 140 40, 198 8"/><path class="cable-hi" d="M2 7 C 60 38, 140 38, 198 7"/></svg>
+    <span class="jack">AUDIO OUT<i></i></span>
+  </div>
+  <form method="post" action="/add" class="paste">
+    <label class="sr" for="url">Article link</label>
+    <textarea id="url" name="url" rows="3" placeholder="Paste an article link" required autocomplete="off" inputmode="url"></textarea>
+    <div class="paste-actions">
+      <button type="button" class="btn ghost" id="pasteBtn">Paste from clipboard</button>
+      <button type="submit" class="btn primary">Make audio</button>
+    </div>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  </form>
+  <p class="hint">Tip: add this app to your home screen, then use <strong>Share</strong> in any app and pick {{ app_name }}.</p>
+</section>
+
+{% if recent %}
+<section>
+  <div class="section-head"><h2>Recent</h2><a href="/library">See all</a></div>
+  <div class="list" data-poll="{{ recent|selectattr('status','in',['queued','processing'])|list|length }}">
+    {% for a in recent %}{% include "_item.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('pasteBtn').addEventListener('click', async () => {
+    try { const t = await navigator.clipboard.readText(); document.getElementById('url').value = t; }
+    catch { toast('Clipboard blocked. Long-press the box and paste.'); }
+  });
+  if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);
+</script>
+{% endblock %}

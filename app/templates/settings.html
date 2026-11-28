@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Podcast feed · {{ app_name }}{% endblock %}
+{% block main %}
+<section class="card prose">
+  <h1>Listen in your podcast app</h1>
+  <p>Every finished article appears in a private podcast feed, with the text attached as a synced transcript. Use it for lock-screen controls, offline listening and a queue.</p>
+  <ol>
+    <li>Install <strong>AntennaPod</strong> (free) from the Play Store.</li>
+    <li>Copy the feed address below.</li>
+    <li>In AntennaPod: <em>Add podcast → Add podcast by RSS address</em>, paste, and subscribe.</li>
+    <li>While playing, open the player's menu and choose <em>Transcript</em> to read along.</li>
+  </ol>
+  <label for="feed">Your private feed address</label>
+  <div class="copyrow">
+    <input id="feed" value="{{ feed_url }}" readonly>
+    <button class="btn" type="button" onclick="copyText(document.getElementById('feed').value, 'Feed address copied')">Copy</button>
+  </div>
+  <p class="hint">Treat this address like a password: anyone with it can hear your library. It's marked so podcast directories won't list it.</p>
+</section>
+
+<section class="card prose">
+  <h2>Appearance</h2>
+  <form method="post" action="/settings/theme" class="theme-pick">
+    {% for tid, (label, css, colour) in themes.items() %}
+    <button class="btn {% if theme().id == tid %}primary{% endif %}" name="theme" value="{{ tid }}" type="submit"
+      aria-pressed="{{ 'true' if theme().id == tid else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </form>
+</section>
+
+<section class="card prose">
+  <h2>About</h2>
+  <p>Voice: <code>{{ voice }}</code> (Kokoro, running on your own server).</p>
+  <form method="post" action="/logout"><button class="btn ghost" type="submit">Log out on this device</button></form>
+</section>
+{% endblock %}

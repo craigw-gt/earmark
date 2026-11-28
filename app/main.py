@@ -1,0 +1,500 @@
+"""Web app: routes for the library, article pages, sharing and the podcast feed."""
+import hmac
+import logging
+import secrets
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from email.utils import format_datetime
+from pathlib import Path
+from urllib.parse import quote
+from xml.sax.saxutils import escape
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from . import config, db, extract, tts, worker
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+HERE = Path(__file__).resolve().parent
+
+@asynccontextmanager
+async def lifespan(_app):
+    if not config.PASSCODE:
+        raise RuntimeError("Set PASSCODE in the .env file before starting.")
+    db.init()
+    worker.start()
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+templates = Jinja2Templates(directory=HERE / "templates")
+signer = URLSafeTimedSerializer(config.SECRET_KEY, salt="earmark-session")
+COOKIE = "earmark_session"
+
+
+# ---------- helpers ----------
+
+def duration_label(seconds) -> str:
+    if not seconds:
+        return ""
+    m = round(seconds / 60)
+    return "under a minute" if m < 1 else f"{m} min"
+
+
+def date_label(ts) -> str:
+    return datetime.fromtimestamp(ts).strftime("%-d %b %Y")
+
+
+templates.env.filters["duration"] = duration_label
+templates.env.filters["date"] = date_label
+
+
+def published_label(value) -> str:
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").strftime("%-d %b %Y")
+    except ValueError:
+        return str(value or "")
+
+
+templates.env.filters["published"] = published_label
+templates.env.globals["app_name"] = config.APP_NAME
+templates.env.globals["now"] = time.time
+templates.env.globals["counts"] = db.counts
+
+THEMES = {  # id: (label, stylesheet, browser bar colour)
+    "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
+    "modular": ("Modular synth", "modular.css", "#1c130a"),
+    "lambe": ("Lambe-lambe", "lambe.css", "#151311"),
+    "editorial": ("Editorial", "editorial.css", "#e5e5e5"),
+    "zine": ("Zine", "zine.css", "#ffffff"),
+    "journal": ("Journal", "journal.css", "#ffffff"),
+    "broadsheet": ("Broadsheet", "broadsheet.css", "#e2dedb"),
+    "index": ("Index", "index.css", "#000000"),
+    "magazine": ("Magazine", "magazine.css", "#ffcc00"),
+}
+
+
+def current_theme() -> dict:
+    tid = db.setting("theme", lambda: config.THEME if config.THEME in THEMES else "deconstructivist")
+    tid = tid if tid in THEMES else "deconstructivist"
+    label, css, colour = THEMES[tid]
+    return {"id": tid, "label": label, "css": css, "colour": colour}
+
+
+templates.env.globals["theme"] = current_theme
+
+
+def logged_in(request: Request) -> bool:
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return False
+    try:
+        signer.loads(token, max_age=config.SESSION_DAYS * 86400)
+        return True
+    except BadSignature:
+        return False
+
+
+class NeedsLogin(Exception):
+    def __init__(self, next_url: str):
+        self.next_url = next_url
+
+
+@app.exception_handler(NeedsLogin)
+async def _needs_login(request: Request, exc: NeedsLogin):
+    if request.headers.get("accept", "").startswith("application/json") or request.method != "GET":
+        return JSONResponse({"error": "login required"}, status_code=401)
+    return RedirectResponse(f"/login?next={quote(exc.next_url)}", status_code=303)
+
+
+def require_login(request: Request) -> None:
+    if not logged_in(request):
+        nxt = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        raise NeedsLogin(nxt)
+
+
+def article_or_404(article_id: str) -> dict:
+    article = db.get(article_id)
+    if not article:
+        raise HTTPException(404, "Not found")
+    return article
+
+
+def add_url(url: str) -> str:
+    """Queue a URL, or return the existing article if it's already saved."""
+    url = url.strip()
+    existing = db.get_by_url(url)
+    if existing:
+        if existing["status"] == "failed":
+            worker.enqueue(existing["id"])
+        return existing["id"]
+    article_id = db.create(url)
+    worker.enqueue(article_id)
+    return article_id
+
+
+def share_url(article: dict) -> str | None:
+    return f"{config.BASE_URL}/s/{article['share_token']}" if article.get("share_token") else None
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+# ---------- login ----------
+
+_failed: dict[str, list[float]] = {}
+
+
+@app.get("/login")
+def login_page(request: Request, next: str = "/"):
+    return templates.TemplateResponse(request, "login.html", {"next": next, "error": None})
+
+
+@app.post("/login")
+def login(request: Request, passcode: str = Form(...), next: str = Form("/")):
+    ip = request.client.host if request.client else "?"
+    recent = [t for t in _failed.get(ip, []) if time.time() - t < 900]
+    if len(recent) >= 8:
+        return templates.TemplateResponse(
+            request, "login.html", {"next": next, "error": "Too many attempts. Try again in 15 minutes."}, status_code=429
+        )
+    if not hmac.compare_digest(passcode.strip().encode(), config.PASSCODE.encode()):
+        _failed[ip] = recent + [time.time()]
+        return templates.TemplateResponse(request, "login.html", {"next": next, "error": "That passcode isn't right."}, status_code=401)
+    _failed.pop(ip, None)
+    dest = next if next.startswith("/") and not next.startswith("//") else "/"
+    resp = RedirectResponse(dest, status_code=303)
+    resp.set_cookie(
+        COOKIE, signer.dumps("ok"), max_age=config.SESSION_DAYS * 86400,
+        httponly=True, samesite="lax", secure=config.BASE_URL.startswith("https"),
+    )
+    return resp
+
+
+@app.post("/logout")
+def logout():
+    resp = RedirectResponse("/login", status_code=303)
+    resp.delete_cookie(COOKIE)
+    return resp
+
+
+# ---------- pages ----------
+
+@app.get("/")
+def home(request: Request):
+    require_login(request)
+    recent = db.search(limit=8)
+    return templates.TemplateResponse(request, "home.html", {"recent": recent, "error": request.query_params.get("error")})
+
+
+@app.post("/add")
+def add(request: Request, url: str = Form(...)):
+    require_login(request)
+    found = extract.find_url(url)
+    if not found:
+        return RedirectResponse("/?error=That+doesn't+look+like+a+link.", status_code=303)
+    return RedirectResponse(f"/a/{add_url(found)}", status_code=303)
+
+
+@app.get("/share")
+def share_target(request: Request, url: str = "", text: str = "", title: str = ""):
+    """Android's share sheet lands here (see manifest share_target)."""
+    require_login(request)
+    found = extract.find_url(url) or extract.find_url(text) or extract.find_url(title)
+    if not found:
+        return RedirectResponse("/?error=No+link+found+in+what+was+shared.", status_code=303)
+    return RedirectResponse(f"/a/{add_url(found)}?shared=1", status_code=303)
+
+
+@app.get("/library")
+def library(request: Request, q: str = "", kw: str = "", fav: int = 0):
+    require_login(request)
+    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav))
+    return templates.TemplateResponse(
+        request, "library.html",
+        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": db.all_keywords()[:30]},
+    )
+
+
+@app.get("/a/{article_id}")
+def article_page(request: Request, article_id: str):
+    require_login(request)
+    article = article_or_404(article_id)
+    return templates.TemplateResponse(
+        request, "article.html",
+        {
+            "a": article, "public": False, "audio_url": f"/a/{article_id}/audio.mp3",
+            "intro": tts.intro_line(article) if article["status"] == "ready" else "",
+            "share_url": share_url(article), "discuss_prompt": config.DISCUSS_PROMPT,
+            "notes": db.notes_for(article) if article["status"] == "ready" else [],
+        },
+    )
+
+
+@app.get("/a/{article_id}/status")
+def article_status(request: Request, article_id: str):
+    require_login(request)
+    a = article_or_404(article_id)
+    return {"status": a["status"], "progress": a["progress"], "error": a["error"], "title": a["title"]}
+
+
+@app.get("/a/{article_id}/audio.mp3")
+def article_audio(request: Request, article_id: str):
+    require_login(request)
+    return _audio(article_or_404(article_id))
+
+
+@app.post("/a/{article_id}/favourite")
+def toggle_favourite(request: Request, article_id: str):
+    require_login(request)
+    a = article_or_404(article_id)
+    db.update(article_id, favourite=0 if a["favourite"] else 1)
+    return {"favourite": not a["favourite"]}
+
+
+@app.post("/a/{article_id}/keywords")
+async def set_keywords(request: Request, article_id: str):
+    require_login(request)
+    article_or_404(article_id)
+    body = await request.json()
+    clean = []
+    for k in body.get("keywords", [])[:20]:
+        k = str(k).strip().lower()[:40]
+        if k and k not in clean:
+            clean.append(k)
+    db.update(article_id, keywords=clean)
+    return {"keywords": clean}
+
+
+def _note_text(body: dict) -> str:
+    text = str(body.get("text", "")).strip()
+    if not text:
+        raise HTTPException(400, "Note is empty")
+    return text[:5000]
+
+
+@app.post("/a/{article_id}/notes")
+async def add_note(request: Request, article_id: str):
+    require_login(request)
+    a = article_or_404(article_id)
+    body = await request.json()
+    try:
+        at = max(0.0, min(float(body.get("at", 0)), float(a["duration"] or 0)))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Bad timestamp")
+    return db.add_note(a, round(at, 2), _note_text(body))
+
+
+@app.post("/a/{article_id}/notes/{note_id}")
+async def edit_note(request: Request, article_id: str, note_id: int):
+    require_login(request)
+    if not db.update_note(article_id, note_id, _note_text(await request.json())):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@app.post("/a/{article_id}/notes/{note_id}/delete")
+def remove_note(request: Request, article_id: str, note_id: int):
+    require_login(request)
+    if not db.delete_note(article_id, note_id):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@app.post("/a/{article_id}/share")
+def make_share(request: Request, article_id: str):
+    require_login(request)
+    a = article_or_404(article_id)
+    if not a["share_token"]:
+        db.update(article_id, share_token=secrets.token_urlsafe(16))
+        a = db.get(article_id)
+    return {"url": share_url(a)}
+
+
+@app.post("/a/{article_id}/unshare")
+def stop_share(request: Request, article_id: str):
+    require_login(request)
+    article_or_404(article_id)
+    db.update(article_id, share_token=None)
+    return {"ok": True}
+
+
+@app.post("/a/{article_id}/retry")
+def retry(request: Request, article_id: str):
+    require_login(request)
+    article_or_404(article_id)
+    db.update(article_id, status="queued", error=None, progress=0)
+    worker.enqueue(article_id)
+    return RedirectResponse(f"/a/{article_id}", status_code=303)
+
+
+@app.post("/a/{article_id}/delete")
+def delete(request: Request, article_id: str):
+    require_login(request)
+    article_or_404(article_id)
+    (config.AUDIO_DIR / f"{article_id}.mp3").unlink(missing_ok=True)
+    db.delete(article_id)
+    return RedirectResponse("/library", status_code=303)
+
+
+@app.get("/settings")
+def settings_page(request: Request):
+    require_login(request)
+    feed = f"{config.BASE_URL}/f/{db.feed_token()}/feed.xml"
+    return templates.TemplateResponse(
+        request, "settings.html",
+        {"feed_url": feed, "voice": config.VOICE, "themes": THEMES},
+    )
+
+
+@app.post("/settings/theme")
+def set_theme(request: Request, theme: str = Form(...)):
+    require_login(request)
+    if theme in THEMES:
+        with db.db() as c:
+            c.execute("INSERT INTO settings(key, value) VALUES('theme', ?) "
+                      "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (theme,))
+    return RedirectResponse("/settings", status_code=303)
+
+
+# ---------- public share pages (one article, read-only) ----------
+
+def _shared(token: str) -> dict:
+    a = db.get_by_share(token)
+    if not a or a["status"] != "ready":
+        raise HTTPException(404, "This link has been switched off or doesn't exist.")
+    return a
+
+
+@app.get("/s/{token}")
+def shared_page(request: Request, token: str):
+    a = _shared(token)
+    return templates.TemplateResponse(
+        request, "article.html",
+        {"a": a, "public": True, "audio_url": f"/s/{token}/audio.mp3", "intro": tts.intro_line(a),
+         "share_url": None, "discuss_prompt": config.DISCUSS_PROMPT, "notes": []},
+    )
+
+
+@app.get("/s/{token}/audio.mp3")
+def shared_audio(token: str):
+    return _audio(_shared(token))
+
+
+# ---------- podcast feed (token in URL, because podcast apps can't log in) ----------
+
+def _check_feed(token: str) -> None:
+    if not hmac.compare_digest(token.encode(), db.feed_token().encode()):
+        raise HTTPException(404)
+
+
+def _audio(a: dict):
+    path = config.AUDIO_DIR / f"{a['id']}.mp3"
+    if a["status"] != "ready" or not path.exists():
+        raise HTTPException(404, "Audio not ready")
+    return FileResponse(path, media_type="audio/mpeg", filename=f"{a['id']}.mp3", content_disposition_type="inline")
+
+
+@app.get("/f/{token}/audio/{article_id}.mp3")
+def feed_audio(token: str, article_id: str):
+    _check_feed(token)
+    return _audio(article_or_404(article_id))
+
+
+@app.get("/f/{token}/transcript/{article_id}.vtt")
+def feed_transcript(token: str, article_id: str):
+    _check_feed(token)
+    a = article_or_404(article_id)
+    if a["status"] != "ready":
+        raise HTTPException(404)
+    return PlainTextResponse(tts.vtt(a), media_type="text/vtt; charset=utf-8")
+
+
+@app.get("/f/{token}/feed.xml")
+def feed(token: str):
+    _check_feed(token)
+    base = f"{config.BASE_URL}/f/{token}"
+    items = [a for a in db.search(limit=300) if a["status"] == "ready"]
+    out = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" '
+        'xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">',
+        "<channel>",
+        f"<title>{escape(config.APP_NAME)}</title>",
+        f"<link>{escape(config.BASE_URL)}</link>",
+        "<description>Articles saved to listen to later. Private feed.</description>",
+        "<language>en-gb</language>",
+        "<itunes:block>Yes</itunes:block>",
+        "<podcast:locked>yes</podcast:locked>",
+        f'<itunes:image href="{escape(config.BASE_URL)}/static/icons/cover-1400.png"/>',
+        f"<image><url>{escape(config.BASE_URL)}/static/icons/cover-1400.png</url><title>{escape(config.APP_NAME)}</title><link>{escape(config.BASE_URL)}</link></image>",
+    ]
+    for a in items:
+        size = (config.AUDIO_DIR / f"{a['id']}.mp3").stat().st_size if (config.AUDIO_DIR / f"{a['id']}.mp3").exists() else 0
+        summary = " ".join(a["paragraphs"][0]) if a["paragraphs"] else ""
+        desc = f"{a.get('site') or ''}. {summary}\n\nOriginal: {a['url']}"
+        out += [
+            "<item>",
+            f"<title>{escape(a['title'] or 'Untitled')}</title>",
+            f"<guid isPermaLink=\"false\">{a['id']}</guid>",
+            f"<link>{escape(a['url'])}</link>",
+            f"<pubDate>{format_datetime(datetime.fromtimestamp(a['added_at'], tz=timezone.utc))}</pubDate>",
+            f"<description>{escape(desc)}</description>",
+            f'<enclosure url="{base}/audio/{a["id"]}.mp3" length="{size}" type="audio/mpeg"/>',
+            f"<itunes:duration>{int(a['duration'] or 0)}</itunes:duration>",
+            f"<itunes:author>{escape(a.get('site') or '')}</itunes:author>",
+            f'<podcast:transcript url="{base}/transcript/{a["id"]}.vtt" type="text/vtt" language="en"/>',
+            "</item>",
+        ]
+    out += ["</channel>", "</rss>"]
+    return Response("\n".join(out), media_type="application/rss+xml; charset=utf-8")
+
+
+# ---------- PWA plumbing ----------
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return JSONResponse(
+        {
+            "name": config.APP_NAME,
+            "short_name": config.APP_NAME,
+            "description": "Save articles and listen to them later.",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#f0efe9",
+            "theme_color": "#16151a",
+            "icons": [
+                {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                {"src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            ],
+            "share_target": {
+                "action": "/share",
+                "method": "GET",
+                "params": {"title": "title", "text": "text", "url": "url"},
+            },
+        },
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(HERE / "static" / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/robots.txt")
+def robots():
+    return PlainTextResponse("User-agent: *\nDisallow: /\n")

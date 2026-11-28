@@ -1,0 +1,38 @@
+<!doctype html>
+{% set t = theme() %}<html lang="en-GB" data-theme="{{ t.id }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="{{ t.colour }}">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/{{ t.css }}?v=13">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+  {% block header %}
+  {% set c = counts() %}
+  <div class="announce" id="announce">
+    <p>{% if c.pending %}Making audio for {{ c.pending }} article{{ '' if c.pending == 1 else 's' }}.{% else %}Share any article to {{ app_name }} to listen later.{% endif %}</p>
+    <a href="/library">More</a>
+    <button type="button" aria-label="Dismiss" onclick="this.parentElement.hidden=true">×</button>
+  </div>
+  <header class="topbar">
+    <a class="brand" href="/">{% include "_mark.html" %}<span>{{ app_name }}</span></a>
+    <nav>
+      <a href="/" class="{% if request.url.path == '/' %}on{% endif %}">Add</a>
+      <a href="/library" class="{% if request.url.path.startswith('/library') %}on{% endif %}">Library</a>
+      <a href="/settings" class="{% if request.url.path.startswith('/settings') %}on{% endif %}" aria-label="Settings">Feed</a>
+    </nav>
+    <a class="counter" href="/library" aria-label="{{ c.ready }} articles ready">{{ c.ready }}</a>
+  </header>
+  {% endblock %}
+  <main>{% block main %}{% endblock %}</main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v=1"></script>
+  {% block scripts %}{% endblock %}
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+</body>
+</html>

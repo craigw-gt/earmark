@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Library · {{ app_name }}{% endblock %}
+{% block main %}
+<form class="filters" method="get" action="/library">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search titles, text and keywords" aria-label="Search">
+  {% if kw %}<input type="hidden" name="kw" value="{{ kw }}">{% endif %}
+  <div class="filter-row">
+    <a class="pill {% if not fav %}on{% endif %}" href="/library?q={{ q|urlencode }}{% if kw %}&kw={{ kw|urlencode }}{% endif %}">All</a>
+    <a class="pill {% if fav %}on{% endif %}" href="/library?fav=1&q={{ q|urlencode }}{% if kw %}&kw={{ kw|urlencode }}{% endif %}"><span class="g">★ </span>Favourites</a>
+    {% if kw %}<a class="pill on" href="/library?q={{ q|urlencode }}{% if fav %}&fav=1{% endif %}">{{ kw }} ✕</a>{% endif %}
+  </div>
+</form>
+
+{% if keywords and not kw %}
+<div class="chips scroll">
+  {% for k, n in keywords %}<a class="chip" href="/library?kw={{ k|urlencode }}{% if fav %}&fav=1{% endif %}">{{ k }} <small>{{ n }}</small></a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="list" data-poll="{{ items|selectattr('status','in',['queued','processing'])|list|length }}">
+  {% for a in items %}{% include "_item.html" %}{% else %}
+  <p class="empty">{% if q or kw or fav %}Nothing matches that.{% else %}Nothing saved yet. <a href="/">Add your first article.</a>{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);</script>
+{% endblock %}

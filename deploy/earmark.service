@@ -1,0 +1,21 @@
+[Unit]
+Description=Earmark (articles to audio)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=earmark
+Group=earmark
+WorkingDirectory=/opt/earmark
+EnvironmentFile=/opt/earmark/.env
+ExecStart=/opt/earmark/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers
+Restart=always
+RestartSec=5
+# Let the voice model use the CPU without starving SSH
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

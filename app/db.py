@@ -1,0 +1,228 @@
+"""SQLite storage. One table of articles plus a small settings table."""
+import json
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+
+from . import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS articles (
+    id          TEXT PRIMARY KEY,
+    url         TEXT NOT NULL,
+    title       TEXT,
+    author      TEXT,
+    site        TEXT,
+    published   TEXT,
+    added_at    REAL NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'queued',  -- queued | processing | ready | failed
+    progress    REAL NOT NULL DEFAULT 0,
+    error       TEXT,
+    paragraphs  TEXT,          -- JSON: list of paragraphs, each a list of sentences
+    segments    TEXT,          -- JSON: [{start, end, p, s}] timing per sentence
+    keywords    TEXT NOT NULL DEFAULT '[]',
+    favourite   INTEGER NOT NULL DEFAULT 0,
+    duration    REAL,
+    word_count  INTEGER,
+    share_token TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS notes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_id  TEXT NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+    at          REAL NOT NULL,         -- seconds into the audio
+    text        TEXT NOT NULL,
+    created_at  REAL NOT NULL,
+    updated_at  REAL
+);
+CREATE INDEX IF NOT EXISTS idx_notes_article ON notes(article_id, at);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(config.DB_PATH, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+@contextmanager
+def db():
+    conn = connect()
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init() -> None:
+    with db() as c:
+        c.executescript(SCHEMA)
+
+
+def setting(key: str, make_default=None) -> str:
+    """Read a setting, creating it with make_default() if missing."""
+    with db() as c:
+        row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        if row:
+            return row["value"]
+        value = make_default() if make_default else ""
+        c.execute("INSERT INTO settings(key, value) VALUES(?, ?)", (key, value))
+        return value
+
+
+def feed_token() -> str:
+    """Secret part of the podcast feed URL. Podcast apps cannot log in, so
+    the feed and its audio are protected by this long random token instead."""
+    return setting("feed_token", lambda: secrets.token_urlsafe(24))
+
+
+def new_id() -> str:
+    return secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
+
+
+def to_dict(row: sqlite3.Row | None) -> dict | None:
+    if row is None:
+        return None
+    d = dict(row)
+    d["keywords"] = json.loads(d.get("keywords") or "[]")
+    d["paragraphs"] = json.loads(d["paragraphs"]) if d.get("paragraphs") else []
+    d["segments"] = json.loads(d["segments"]) if d.get("segments") else []
+    return d
+
+
+def get(article_id: str) -> dict | None:
+    with db() as c:
+        return to_dict(c.execute("SELECT * FROM articles WHERE id=?", (article_id,)).fetchone())
+
+
+def get_by_share(token: str) -> dict | None:
+    with db() as c:
+        return to_dict(c.execute("SELECT * FROM articles WHERE share_token=?", (token,)).fetchone())
+
+
+def get_by_url(url: str) -> dict | None:
+    with db() as c:
+        return to_dict(c.execute("SELECT * FROM articles WHERE url=?", (url,)).fetchone())
+
+
+def create(url: str) -> str:
+    article_id = new_id()
+    with db() as c:
+        c.execute(
+            "INSERT INTO articles(id, url, added_at, status) VALUES(?, ?, ?, 'queued')",
+            (article_id, url, time.time()),
+        )
+    return article_id
+
+
+def update(article_id: str, **fields) -> None:
+    if not fields:
+        return
+    for k in ("keywords", "paragraphs", "segments"):
+        if k in fields and not isinstance(fields[k], str):
+            fields[k] = json.dumps(fields[k])
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with db() as c:
+        c.execute(f"UPDATE articles SET {cols} WHERE id=?", (*fields.values(), article_id))
+
+
+def delete(article_id: str) -> None:
+    with db() as c:
+        c.execute("DELETE FROM articles WHERE id=?", (article_id,))
+
+
+def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int = 200) -> list[dict]:
+    sql = ("SELECT *, (SELECT COUNT(*) FROM notes n WHERE n.article_id = articles.id) AS note_count"
+           " FROM articles WHERE 1=1")
+    args: list = []
+    if q:
+        like = f"%{q}%"
+        sql += (" AND (title LIKE ? OR site LIKE ? OR paragraphs LIKE ? OR keywords LIKE ?"
+                " OR id IN (SELECT article_id FROM notes WHERE text LIKE ?))")
+        args += [like, like, like, like, like]
+    if keyword:
+        sql += " AND keywords LIKE ?"
+        args.append(f'%"{keyword}"%')
+    if favourites:
+        sql += " AND favourite=1"
+    sql += " ORDER BY added_at DESC LIMIT ?"
+    args.append(limit)
+    with db() as c:
+        return [to_dict(r) for r in c.execute(sql, args).fetchall()]
+
+
+def all_keywords() -> list[tuple[str, int]]:
+    counts: dict[str, int] = {}
+    with db() as c:
+        for row in c.execute("SELECT keywords FROM articles WHERE status='ready'"):
+            for k in json.loads(row["keywords"] or "[]"):
+                counts[k] = counts.get(k, 0) + 1
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
+def pending_ids() -> list[str]:
+    with db() as c:
+        rows = c.execute(
+            "SELECT id FROM articles WHERE status IN ('queued','processing') ORDER BY added_at"
+        ).fetchall()
+        return [r["id"] for r in rows]
+
+
+# ---------- timestamped notes ----------
+
+def _sentence_at(article: dict, at: float) -> str:
+    """The sentence being read at a given moment, to show alongside a note."""
+    found = None
+    for seg in article.get("segments") or []:
+        if seg["start"] <= at + 0.05:
+            found = seg
+        else:
+            break
+    if not found or found["p"] < 0:
+        return ""
+    return article["paragraphs"][found["p"]][found["s"]]
+
+
+def notes_for(article: dict) -> list[dict]:
+    with db() as c:
+        rows = c.execute(
+            "SELECT id, at, text, created_at FROM notes WHERE article_id=? ORDER BY at, id", (article["id"],)
+        ).fetchall()
+    return [{**dict(r), "quote": _sentence_at(article, r["at"])} for r in rows]
+
+
+def add_note(article: dict, at: float, text: str) -> dict:
+    with db() as c:
+        cur = c.execute(
+            "INSERT INTO notes(article_id, at, text, created_at) VALUES(?, ?, ?, ?)",
+            (article["id"], at, text, time.time()),
+        )
+        note_id = cur.lastrowid
+    return {"id": note_id, "at": at, "text": text, "quote": _sentence_at(article, at)}
+
+
+def update_note(article_id: str, note_id: int, text: str) -> bool:
+    with db() as c:
+        cur = c.execute(
+            "UPDATE notes SET text=?, updated_at=? WHERE id=? AND article_id=?",
+            (text, time.time(), note_id, article_id),
+        )
+        return cur.rowcount > 0
+
+
+def delete_note(article_id: str, note_id: int) -> bool:
+    with db() as c:
+        return c.execute("DELETE FROM notes WHERE id=? AND article_id=?", (note_id, article_id)).rowcount > 0
+
+
+def counts() -> dict:
+    with db() as c:
+        row = c.execute(
+            "SELECT SUM(status IN ('queued','processing')) AS pending, SUM(status='ready') AS ready FROM articles"
+        ).fetchone()
+    return {"pending": row["pending"] or 0, "ready": row["ready"] or 0}

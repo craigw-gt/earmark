@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title or 'Article' }} · {{ app_name }}{% endblock %}
+{% block bodyclass %}reading{% if public %} public{% endif %}{% endblock %}
+{% block header %}
+{% if public %}
+<header class="topbar"><span class="brand">{% include "_mark.html" %}<span>{{ app_name }}</span></span><span class="muted small">Shared with you</span></header>
+{% else %}{{ super() }}{% endif %}
+{% endblock %}
+
+{% block main %}
+<article class="doc" data-id="{{ a.id }}">
+  <header class="doc-head">
+    <p class="kicker">{{ a.site or '' }}{% if a.published %} · {{ a.published|published }}{% endif %}{% if a.status == 'ready' %} · {{ a.duration|duration }} listen{% endif %}</p>
+    <h1>{% if a.title %}{{ a.title }}{% elif a.status == 'failed' %}{{ a.url|truncate(70) }}{% else %}Fetching article…{% endif %}</h1>
+    {% if a.author %}<p class="byline">By {{ a.author }}</p>{% endif %}
+    <p><a class="source" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Open original<span class="g"> ↗</span></a></p>
+  </header>
+
+  {% if a.status in ['queued', 'processing'] %}
+  <div class="card working" id="working">
+    <p><strong id="workLabel">{% if a.status == 'queued' %}Waiting in the queue{% else %}Making the audio{% endif %}</strong></p>
+    <div class="bar"><span id="workBar" style="width: {{ (a.progress * 100)|round }}%"></span></div>
+    <p class="hint">You can leave this page or lock your phone. It carries on without you and appears in your library and podcast feed when it's done.</p>
+  </div>
+  {% elif a.status == 'failed' %}
+  <div class="card failed">
+    <p><strong>Couldn't make this one.</strong></p>
+    <p>{{ a.error }}</p>
+    {% if not public %}<div class="actions">
+      <form method="post" action="/a/{{ a.id }}/retry"><button class="btn">Try again</button></form>
+      <form method="post" action="/a/{{ a.id }}/delete"><button class="btn ghost">Remove</button></form>
+    </div>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if a.status == 'ready' %}
+  <div class="actions">
+    <button class="btn primary" id="discussBtn" type="button">Discuss with Claude</button>
+    <button class="btn" id="copyBtn" type="button">Copy text</button>
+    {% if not public %}
+    <button class="btn icon {% if a.favourite %}on{% endif %}" id="favBtn" type="button" aria-pressed="{{ 'true' if a.favourite else 'false' }}" aria-label="Favourite">★</button>
+    <button class="btn" id="shareBtn" type="button">{% if share_url %}Shared link{% else %}Share{% endif %}</button>
+    {% endif %}
+  </div>
+
+  {% if not public %}
+  <div class="keywords">
+    <div class="chips" id="chips">
+      {% for k in a.keywords %}<span class="chip" data-k="{{ k }}"><a href="/library?kw={{ k|urlencode }}">{{ k }}</a><button type="button" aria-label="Remove {{ k }}">×</button></span>{% endfor %}
+      <form id="kwForm" class="chip add"><input id="kwInput" placeholder="+ keyword" maxlength="40" aria-label="Add keyword"></form>
+    </div>
+  </div>
+  <div class="card sharebox" id="sharebox" {% if not share_url %}hidden{% endif %}>
+    <p class="small">Anyone with this link can listen to and read <em>this article only</em>. They can't see your library.</p>
+    <div class="copyrow"><input id="shareUrl" value="{{ share_url or '' }}" readonly><button class="btn" type="button" id="shareSend">Send</button></div>
+    <button class="btn ghost small" type="button" id="unshareBtn">Turn off link</button>
+  </div>
+  {% endif %}
+
+  <div class="index-map" id="indexMap" aria-hidden="true"></div>
+
+  {% if not public %}
+  <section class="notes" id="notes" {% if not notes %}hidden{% endif %}>
+    <h2>Your notes <span class="muted" id="noteCount">{{ notes|length }}</span></h2>
+    <ol class="note-list" id="noteList"></ol>
+  </section>
+  {% endif %}
+
+  <div class="transcript" id="transcript">
+    <p class="intro"><span class="s" data-i="0">{{ intro }}</span></p>
+    {% for para in a.paragraphs %}{% set pi = loop.index0 %}
+    <p>{% for s in para %}<span class="s" data-p="{{ pi }}" data-s="{{ loop.index0 }}">{{ s }}</span> {% endfor %}</p>
+    {% endfor %}
+  </div>
+  {% if not public %}
+  <form class="danger" method="post" action="/a/{{ a.id }}/delete" onsubmit="return confirm('Delete this article and its audio?')">
+    <button class="btn ghost small" type="submit">Delete from library</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</article>
+
+{% if a.status == 'ready' %}
+<div class="player" id="player">
+  <audio id="audio" src="{{ audio_url }}" preload="metadata"></audio>
+  <input type="range" id="seek" min="0" max="{{ a.duration }}" step="0.1" value="0" aria-label="Position">
+  <div class="times"><span id="cur">0:00</span><span id="total"></span></div>
+  <div class="player-row">
+    {% if not public %}<button type="button" id="noteBtn" class="note-btn" aria-label="Add a note at this point"><span class="g">✎ </span>Note</button>{% else %}<span class="spacer"></span>{% endif %}
+    <div class="controls">
+      <button type="button" id="back" aria-label="Back 15 seconds">−15</button>
+      <button type="button" id="play" class="play" aria-label="Play">▶</button>
+      <button type="button" id="fwd" aria-label="Forward 30 seconds">+30</button>
+    </div>
+    <button type="button" id="speed" class="speed" aria-label="Playback speed">1×</button>
+  </div>
+  <label class="follow"><input type="checkbox" id="follow" checked> Follow along</label>
+</div>
+
+{% if not public %}
+<dialog class="sheet" id="noteSheet" aria-labelledby="noteTitle">
+  <form method="dialog" id="noteForm">
+    <div class="sheet-head">
+      <h2 id="noteTitle">Note at <span id="noteAt">0:00</span></h2>
+      <button type="button" class="link" id="noteCancel">Cancel</button>
+    </div>
+    <p class="sheet-quote" id="noteQuote"></p>
+    <label class="sr" for="noteText">Your note</label>
+    <textarea id="noteText" rows="4" maxlength="5000" placeholder="What are you thinking?"></textarea>
+    <button type="submit" class="btn primary wide" id="noteSave">Save and keep listening</button>
+  </form>
+</dialog>
+{% endif %}
+<script type="application/json" id="data">{{ {
+  "id": a.id, "title": a.title, "site": a.site, "url": a.url, "segments": a.segments,
+  "paragraphs": a.paragraphs, "public": public, "prompt": discuss_prompt, "shareUrl": share_url,
+  "notes": notes
+} | tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if a.status == 'ready' %}<script src="/static/article.js?v=3"></script>
+{% elif a.status in ['queued', 'processing'] %}
+<script>
+  (async function poll() {
+    try {
+      const r = await fetch('/a/{{ a.id }}/status', { headers: { accept: 'application/json' } });
+      const s = await r.json();
+      if (s.status === 'ready' || s.status === 'failed') return location.reload();
+      document.getElementById('workLabel').textContent = s.status === 'queued' ? 'Waiting in the queue' : 'Making the audio';
+      document.getElementById('workBar').style.width = Math.round(s.progress * 100) + '%';
+      if (s.title && document.querySelector('.doc-head h1').textContent.startsWith('Fetching')) location.reload();
+    } catch {}
+    setTimeout(poll, 4000);
+  })();
+</script>
+{% endif %}
+{% endblock %}

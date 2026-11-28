@@ -1,0 +1,40 @@
+"""Settings, read from environment variables (see .env.example)."""
+import os
+import secrets
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+APP_NAME = _env("APP_NAME", "Earmark")
+THEME = _env("THEME", "deconstructivist")  # starting theme; change it later in Settings
+PASSCODE = _env("PASSCODE")  # required: the only login
+SECRET_KEY = _env("SECRET_KEY") or secrets.token_hex(32)  # signs the login cookie
+BASE_URL = _env("BASE_URL", "http://localhost:8000").rstrip("/")
+
+DATA_DIR = Path(_env("DATA_DIR", str(ROOT / "data")))
+AUDIO_DIR = DATA_DIR / "audio"
+DB_PATH = DATA_DIR / "earmark.db"
+
+MODEL_DIR = Path(_env("MODEL_DIR", str(ROOT / "models")))
+MODEL_FILE = MODEL_DIR / _env("MODEL_FILE", "kokoro-v1.0.onnx")
+VOICES_FILE = MODEL_DIR / "voices-v1.0.bin"
+VOICE = _env("VOICE", "bm_lewis")
+VOICE_LANG = _env("VOICE_LANG", "en-gb")
+MP3_BITRATE = _env("MP3_BITRATE", "64k")  # mono speech; 64k is plenty
+
+# Days a login lasts on a device
+SESSION_DAYS = int(_env("SESSION_DAYS", "90"))
+
+# Text sent to Claude with the article when you tap "Discuss with Claude"
+DISCUSS_PROMPT = _env(
+    "DISCUSS_PROMPT",
+    "I'd like to discuss this article. Start with a short summary of its main "
+    "argument, then point out anything weak, missing or worth questioning.",
+)
+
+AUDIO_DIR.mkdir(parents=True, exist_ok=True)
