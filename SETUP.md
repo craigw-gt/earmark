@@ -4,7 +4,7 @@ This takes about 45 minutes the first time. You need a computer for steps 5 and 
 
 **What you'll end up with:** a private web app at an address like `https://yourname.duckdns.org`. You can share articles to it from Android, and it makes audio in a British male voice with the text attached. Everything also turns up in a private podcast feed.
 
-**Running cost:** the server only. OVHcloud's VPS-1 was £3.97 a month including VAT when this was written (2 vCores, 4GB RAM, 40GB storage, an IPv4 address and a daily backup included). The web address is free.
+**Running cost:** the server only. IONOS VPS S+ (1 vCore, 2GB RAM, 60GB storage, one IPv4 address included) was £2 a month for 3 months, then £5 a month, excluding VAT, on a 12-month contract with no setup fee, when this was written. That's about £61 for the first year including VAT. The web address is free.
 
 ---
 
@@ -28,14 +28,16 @@ Note your repository address, for example `https://github.com/your-username/earm
 
 ## 3. Rent the server
 
-1. Go to [ovhcloud.com/en-gb/vps](https://www.ovhcloud.com/en-gb/vps/) and choose **VPS-1** from the 2027 range.
+1. Go to [ionos.co.uk/servers/vps](https://www.ionos.co.uk/servers/vps) and choose **VPS S+**.
 2. Choose these options when ordering:
-   - **Location:** a UK data centre (London), if offered. Anywhere in Europe also works.
-   - **Operating system:** **Ubuntu 26.04** (24.04 also works).
-   - **Billing:** monthly, so you're not tied in.
-   - Skip any paid extras. Backups are already included.
-3. New OVHcloud accounts are sometimes asked for ID or a payment check before the server is created. That's normal and can take a few hours.
-4. When it's ready, OVHcloud emails you a **delivery email**. It contains the server's **IP address** (four numbers, such as `51.89.1.2`), the username **ubuntu**, and a secure link to a **temporary password**. Open the link and copy the password somewhere safe.
+   - **Contract:** **12 months**. The 1-month option adds a £10 setup fee.
+   - **Data centre:** **UK**.
+   - **Operating system / image:** **Ubuntu 26.04** if listed, otherwise **Ubuntu 24.04**. Both work.
+   - Skip any extras (Plesk, backups, applications). The app doesn't need them.
+3. When the server is ready, open the **IONOS Cloud Panel**, go to **Servers & Cloud**, and click your server. Note two things:
+   - its **IP address** (four numbers, such as `82.165.1.2`)
+   - the **initial password** for the **root** user, shown in the server's login details.
+4. In the same panel, find the server's **Firewall policy** and make sure it allows incoming **TCP 22, 80 and 443**. Add 80 and 443 if they're missing. Without them the app can't get its HTTPS certificate and won't load.
 
 ## 4. Point your address at the server
 
@@ -46,19 +48,18 @@ Back on DuckDNS, paste the IP address into the **current ip** box next to your s
 On a **Mac**, open the Terminal app. On **Windows**, open PowerShell. Then type this, using your own IP address:
 
 ```
-ssh ubuntu@51.89.1.2
+ssh root@82.165.1.2
 ```
 
 1. Type `yes` if it asks about a fingerprint.
-2. Enter the temporary password from the delivery email. Nothing appears as you type a password; that's normal.
-3. OVHcloud makes you **choose a new password** straight away: enter the temporary one again, then your new one twice. Make it long and keep it safe.
-4. You'll be **disconnected**. That's expected. Run the same `ssh` command again and log in with your new password.
+2. Enter the initial password from the Cloud Panel. Nothing appears as you type a password; that's normal.
+3. If it asks you to choose a new password, do so and keep it safe. If you're disconnected afterwards, run the same `ssh` command again with the new password.
 
-When the prompt looks something like `ubuntu@vps-...:~$`, you're on the server.
+When the prompt looks something like `root@localhost:~#`, you're on the server.
 
 ## 6. Install Earmark
 
-Paste these three lines one at a time, using your own GitHub address in the second one. `sudo` runs a command as the administrator, and it may ask for your server password the first time:
+Paste these three lines one at a time, using your own GitHub address in the second one. (`sudo` means "run as administrator". You're already the administrator as root, so it simply runs.)
 
 ```
 sudo apt-get update && sudo apt-get install -y git
@@ -81,7 +82,7 @@ It then installs everything and downloads the voice model, which takes about 5 t
 
 From now on, tap **Share** on any article in any app and pick **Earmark**. You can lock your phone straight away: the server does the work.
 
-**How long it takes:** on VPS-1's two cores, each minute of audio took about 26 seconds to make in my tests on two cores (your server's speed may differ a little), so a 10-minute article is ready in about 5 minutes. Several shared at once are processed one after another.
+**How long it takes:** on VPS S+'s single core, each minute of audio took about 45 to 50 seconds to make in my tests, so a 10-minute article is ready in about 8 minutes. Several shared at once are processed one after another.
 
 ## 8. Get it in your podcast app (recommended for listening on the go)
 
@@ -99,7 +100,7 @@ Treat the feed address like a password, because anyone who has it can listen to 
 **Update to a newer version** (after you change the code on GitHub):
 
 ```
-ssh ubuntu@YOUR-IP
+ssh root@YOUR-IP
 sudo bash /opt/earmark/deploy/update.sh
 ```
 
@@ -108,7 +109,7 @@ sudo bash /opt/earmark/deploy/update.sh
 **Back up your library:** everything lives in `/opt/earmark/data`. From your computer:
 
 ```
-scp -r ubuntu@YOUR-IP:/opt/earmark/data ./earmark-backup
+scp -r root@YOUR-IP:/opt/earmark/data ./earmark-backup
 ```
 
 **Something isn't working:**
@@ -120,8 +121,8 @@ scp -r ubuntu@YOUR-IP:/opt/earmark/data ./earmark-backup
 | "The site refused access" | That site blocks automated readers. Nothing to fix on your side. |
 | Earmark isn't in the share menu | Make sure you installed it (step 7) and opened it once from the home screen. |
 | App won't load at all | On the server run `sudo journalctl -u earmark -n 50` and look at the last lines. |
-| Site unreachable even though the IP is right | In the OVHcloud control panel, check the server's **Network firewall** isn't switched on and blocking ports 80 and 443. It's off by default. |
+| Site unreachable even though the IP is right | In the IONOS Cloud Panel, check the server's **Firewall policy** allows incoming TCP 80 and 443 (step 3). |
 
-**Make it faster:** Earmark voices one sentence per CPU core at a time, so more cores means faster audio. OVHcloud's VPS-2 (4 vCores, 8GB) was £7.21 a month excluding VAT when this was written, OVHcloud says the 2027 range upgrades in one click from the control panel; check that applies in your server's location before relying on it.
+**Make it faster:** Earmark voices one sentence per CPU core at a time, so more cores means faster audio. IONOS VPS M+ (4 vCores, 4GB) would cut a 10-minute article to about 2 to 3 minutes; it was £9 a month excluding VAT after the offer when this was written. Upgrading is done from the Cloud Panel.
 
-**Backups:** OVHcloud keeps an automatic daily backup of the whole server, which you can restore from its control panel. Copying `/opt/earmark/data` to your computer now and then (above) is still worth doing.
+**Backups:** VPS S+ doesn't include automatic backups. Copy `/opt/earmark/data` to your computer now and then (above). That folder is your whole library, including audio, text and notes.
