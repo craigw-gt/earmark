@@ -29,6 +29,16 @@ class ExtractError(Exception):
     pass
 
 
+def find_urls(text: str) -> list[str]:
+    """Every distinct link in a block of text, in the order pasted."""
+    seen, out = set(), []
+    for m in URL_RE.finditer(text or ""):
+        u = m.group(0).rstrip(".,);]")
+        if u not in seen:
+            seen.add(u); out.append(u)
+    return out
+
+
 def find_url(text: str) -> str | None:
     """Pull the first link out of whatever Android's share sheet sent us."""
     m = URL_RE.search(text or "")

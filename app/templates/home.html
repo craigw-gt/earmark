@@ -42,12 +42,13 @@
   </div>
   <form method="post" action="/add" class="paste">
     <label class="sr" for="url">Article link</label>
-    <textarea id="url" name="url" rows="3" placeholder="Paste an article link" required autocomplete="off" inputmode="url"></textarea>
+    <textarea id="url" name="url" rows="3" placeholder="Paste an article link, or several, one per line" required autocomplete="off" inputmode="url"></textarea>
     <div class="paste-actions">
       <button type="button" class="btn ghost" id="pasteBtn">Paste from clipboard</button>
       <button type="submit" class="btn primary">Make audio</button>
     </div>
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if added %}<p class="hint" role="status"><strong>{{ added }} articles queued.</strong> They'll be voiced one after another and appear below as each one finishes.{% if skipped %} {{ skipped }} more were left out: the limit is {{ max_batch }} at a time.{% endif %}</p>{% endif %}
   </form>
   <p class="hint">Tip: add this app to your home screen, then use <strong>Share</strong> in any app and pick {{ app_name }}.</p>
 </section>
@@ -64,9 +65,11 @@
 {% block scripts %}
 <script>
   document.getElementById('pasteBtn').addEventListener('click', async () => {
-    try { const t = await navigator.clipboard.readText(); document.getElementById('url').value = t; }
+    try { const t = (await navigator.clipboard.readText()).trim(); const box = document.getElementById('url');
+      box.value = box.value.trim() ? box.value.trim() + '\n' + t : t; }
     catch { toast('Clipboard blocked. Long-press the box and paste.'); }
   });
+  if (location.search.includes('added=')) history.replaceState(null, '', '/');
   if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);
 </script>
 {% endblock %}

@@ -8,6 +8,7 @@ from . import config, db, extract, tts
 
 log = logging.getLogger("earmark.worker")
 _jobs: "queue.Queue[str]" = queue.Queue()
+_current: dict = {"id": None}
 
 
 class Cancelled(Exception):
@@ -16,6 +17,15 @@ class Cancelled(Exception):
 
 def enqueue(article_id: str) -> None:
     _jobs.put(article_id)
+
+
+def ahead_of(article_id: str) -> int | None:
+    """How many articles will be voiced before this one, or None if it isn't waiting."""
+    with _jobs.mutex:
+        waiting = list(_jobs.queue)
+    if article_id not in waiting:
+        return None
+    return waiting.index(article_id) + (1 if _current["id"] else 0)
 
 
 def process(article_id: str) -> None:
@@ -55,8 +65,12 @@ def process(article_id: str) -> None:
 def _run() -> None:
     while True:
         article_id = _jobs.get()
-        process(article_id)
-        _jobs.task_done()
+        _current["id"] = article_id
+        try:
+            process(article_id)
+        finally:
+            _current["id"] = None
+            _jobs.task_done()
 
 
 def start() -> None:

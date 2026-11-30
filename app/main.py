@@ -65,6 +65,7 @@ templates.env.filters["published"] = published_label
 templates.env.globals["app_name"] = config.APP_NAME
 templates.env.globals["now"] = time.time
 templates.env.globals["counts"] = db.counts
+templates.env.globals["ahead_of"] = worker.ahead_of
 
 THEMES = {  # id: (label, stylesheet, browser bar colour)
     "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
@@ -195,16 +196,31 @@ def logout():
 def home(request: Request):
     require_login(request)
     recent = db.search(limit=8)
-    return templates.TemplateResponse(request, "home.html", {"recent": recent, "error": request.query_params.get("error")})
+    qp = request.query_params
+    def _int(k):
+        try: return max(0, int(qp.get(k, 0)))
+        except ValueError: return 0
+    return templates.TemplateResponse(request, "home.html", {
+        "recent": recent, "error": qp.get("error"),
+        "added": _int("added"), "skipped": _int("skipped"), "max_batch": MAX_BATCH,
+    })
+
+
+MAX_BATCH = 25
 
 
 @app.post("/add")
 def add(request: Request, url: str = Form(...)):
     require_login(request)
-    found = extract.find_url(url)
+    found = extract.find_urls(url)
     if not found:
         return RedirectResponse("/?error=That+doesn't+look+like+a+link.", status_code=303)
-    return RedirectResponse(f"/a/{add_url(found)}", status_code=303)
+    if len(found) == 1:
+        return RedirectResponse(f"/a/{add_url(found[0])}", status_code=303)
+    skipped = max(0, len(found) - MAX_BATCH)
+    for u in found[:MAX_BATCH]:
+        add_url(u)
+    return RedirectResponse(f"/?added={len(found) - skipped}&skipped={skipped}", status_code=303)
 
 
 @app.get("/share")
@@ -246,7 +262,8 @@ def article_page(request: Request, article_id: str):
 def article_status(request: Request, article_id: str):
     require_login(request)
     a = article_or_404(article_id)
-    return {"status": a["status"], "progress": a["progress"], "error": a["error"], "title": a["title"]}
+    return {"status": a["status"], "progress": a["progress"], "error": a["error"], "title": a["title"],
+            "ahead": worker.ahead_of(a["id"])}
 
 
 @app.get("/a/{article_id}/audio.mp3")

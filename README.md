@@ -3,6 +3,7 @@
 Save an article, listen to it later. Earmark is a small self-hosted web app that turns article links into audio read by a natural-sounding voice, with the text attached.
 
 - **Share from any app.** It installs as a PWA on Android, so it appears in the share sheet.
+- **Add several at once.** Paste up to 25 links, one per line, and they're voiced one after another. Each waiting article shows how many are ahead of it.
 - **Clean text only.** Adverts, navigation and cookie banners are stripped using [trafilatura](https://github.com/adbar/trafilatura).
 - **A good free voice.** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) runs on your own server via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The default is `bm_lewis`, a British English male voice. There are no API costs and no per-article fees.
 - **Read along.** The sentence being spoken is highlighted, and you can tap any sentence to jump to it.
