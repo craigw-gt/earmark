@@ -59,8 +59,6 @@ h1, h2 { font-family: var(--display); font-weight: 900; line-height: 1.05; lette
   letter-spacing: -0.03em; text-transform: uppercase; }
 .brand .mark { width: 26px; height: 26px; color: var(--primary); transform: rotate(-8deg); }
 .brand span { position: relative; }
-.brand span::after { /* an offset blue rule slicing through the wordmark */
-  content: ""; position: absolute; left: -4px; right: 30%; bottom: 3px; height: 4px; background: var(--accent); mix-blend-mode: multiply; }
 .brand.big { font-size: 40px; justify-content: center; margin-bottom: var(--lg); }
 .brand.big .mark { width: 44px; height: 44px; }
 .topbar nav { display: flex; gap: 2px; }
