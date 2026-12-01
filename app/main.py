@@ -77,6 +77,10 @@ THEMES = {  # id: (label, stylesheet, browser bar colour)
     "broadsheet": ("Broadsheet", "broadsheet.css", "#e2dedb"),
     "index": ("Index", "index.css", "#000000"),
     "magazine": ("Magazine", "magazine.css", "#ffcc00"),
+    "specimen": ("Specimen", "specimen.css", "#f2ede3"),
+    "nightshift": ("Night shift", "nightshift.css", "#10122b"),
+    "drafting": ("Drafting", "drafting.css", "#f4f6f1"),
+    "routeplate": ("Route plate", "routeplate.css", "#0e6a46"),
 }
 
 
