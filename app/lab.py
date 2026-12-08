@@ -6,7 +6,7 @@ from fastapi import Request
 from . import db, tts
 
 EXPERIMENTS = [  # (address, name, one-line description), shown on the Feed page
-    ("/lab/voice", "Hands-free voice notes", "Say \"Earmark\" while listening to dictate a note."),
+    ("/lab/voice", "Hands-free voice notes", "Say a wake phrase such as \"Earmark note\" while listening to dictate a note."),
 ]
 
 

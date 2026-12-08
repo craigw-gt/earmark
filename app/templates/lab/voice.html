@@ -3,12 +3,12 @@
 {% block bodyclass %}reading lab{% endblock %}
 
 {% block main %}
-<link rel="stylesheet" href="/static/lab/voice.css?v=1">
+<link rel="stylesheet" href="/static/lab/voice.css?v=3">
 <article class="doc lab-voice">
   <header class="doc-head">
     <p class="kicker">Lab · Prototype</p>
     <h1>Hands-free voice notes</h1>
-    <p class="byline">Turn the mic on, press play, then say "Earmark", pause, and speak your note. Say "cancel" to discard it.</p>
+    <p class="byline">Turn the mic on, press play, then say <span id="labSay">"Earmark note"</span> and speak your note. Say "cancel" at the end to discard it.</p>
   </header>
 
   {% if not a %}
@@ -33,13 +33,25 @@
     <summary>Settings</summary>
     <label for="labSilence">Save after <output id="labSilenceOut">2.0</output> seconds of silence</label>
     <input type="range" id="labSilence" min="1" max="5" step="0.5" value="2">
-    <label for="labStrict">Wake word strictness</label>
-    <select id="labStrict">
-      <option value="strict">Strict: "Earmark" on its own, then a longer pause</option>
-      <option value="normal" selected>Normal: "Earmark" or "ear mark", then a short pause</option>
-      <option value="loose">Loose: close sound-alikes too, shorter pause</option>
+    <label for="labPhrase">Wake phrase</label>
+    <select id="labPhrase">
+      <option value="earmark">Earmark (then a pause)</option>
+      <option value="note" selected>Earmark note</option>
+      <option value="take">Take a note</option>
+      <option value="custom">My own phrase</option>
     </select>
-    <label class="follow"><input type="checkbox" id="labInterim"> Log partial results too (noisy)</label>
+    <div id="labCustomRow" hidden>
+      <label for="labCustom">Your phrase</label>
+      <input id="labCustom" type="text" maxlength="60" placeholder="For example: pin that">
+    </div>
+    <label for="labStrict">Wake phrase strictness</label>
+    <select id="labStrict">
+      <option value="strict">Strict: exact phrase, alone, long pause</option>
+      <option value="normal" selected>Normal: common mishearings, short pause</option>
+      <option value="loose">Loose: sound-alikes, shortest pause</option>
+    </select>
+    <label class="lab-check"><input type="checkbox" id="labTest"> Mic test: only log what's heard, never take a note</label>
+    <label class="lab-check"><input type="checkbox" id="labInterim"> Log partial results too (noisy)</label>
   </details>
 
   <section class="card lab-notes">
@@ -52,7 +64,10 @@
   <section class="card lab-log">
     <h2>Log</h2>
     <ol id="labLog" reversed></ol>
-    <button class="btn ghost small" type="button" id="labClearLog">Clear log</button>
+    <div class="lab-buttons">
+      <button class="btn ghost small" type="button" id="labCopyLog">Copy log</button>
+      <button class="btn ghost small" type="button" id="labClearLog">Clear log</button>
+    </div>
   </section>
 
   <div class="transcript" id="transcript">
@@ -83,4 +98,4 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if a %}<script src="/static/lab/voice.js?v=1"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if a %}<script src="/static/lab/voice.js?v=3"></script>{% endif %}{% endblock %}

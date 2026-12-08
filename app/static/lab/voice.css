@@ -24,3 +24,7 @@
 .lab-log [data-kind="error"] .k { color: #c4140a; }
 .lab-log [data-kind="ignored"] .x, .lab-log [data-kind="partial"] .x { color: var(--muted); }
 #micBtn.on { outline: 3px solid #1a9e4b; outline-offset: 2px; }
+.lab-settings input[type=text] { width: 100%; font: inherit; padding: 10px; background: var(--card); color: var(--ink); border: 2px solid var(--line); }
+.lab-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.lab-settings label.lab-check { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--ink); font-size: 14px; text-transform: none; letter-spacing: 0; font-family: inherit; }
+.lab-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }

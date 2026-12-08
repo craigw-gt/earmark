@@ -8,22 +8,44 @@
 
   const AUTO_OFF = 5 * 60 * 1000;  // mic turns itself off after 5 minutes paused
   const GIVE_UP = 8000;            // no note started this long after the prompt: resume
-  const WAKE = {
-    // pause: how long "Earmark" must be followed by silence. alone: nothing else may be said with it.
-    strict: { words: ['earmark'], pause: 900, alone: true },
-    normal: { words: ['earmark', 'ear mark'], pause: 600, alone: false },
-    loose: { words: ['earmark', 'ear mark', 'earmarks', 'earmarked', 'air mark', 'airmark', 'here mark', 'ear marked', 'yeah mark'], pause: 400, alone: false },
+  // Wake phrases. Each strictness level is a list of accepted wordings
+  // (a regular expression, matched on lower-case words). Strict also wants the
+  // phrase said on its own, and waits longer for the pause after it.
+  const PAUSE = { strict: 900, normal: 600, loose: 400 };
+  const ALONE = { strict: true, normal: false, loose: false };
+  const MISHEARD_MARK = 'earmark|ear mark|earmarks|earmarked|ear marked|remark|re mark|your mark|here mark|air mark|airmark|yeah mark|a mark|mark|marc|marks';
+  const PHRASES = {
+    earmark: { say: '"Earmark", then a pause', strict: 'earmark', normal: 'earmark|ear mark',
+      loose: 'earmark|ear mark|earmarks|earmarked|ear marked|air mark|airmark|here mark|yeah mark' },
+    note: { say: '"Earmark note"', strict: 'earmark note', normal: `(?:${MISHEARD_MARK}) notes?`,
+      loose: '(?:\\S+ )?\\S*(?:mark|marc|mac)\\S* (?:note|notes|not|knot)' },
+    take: { say: '"Take a note"', strict: 'take a note', normal: 'take a note|take note|make a note',
+      loose: 'take a note|take note|make a note|take notes|new note|note this' },
   };
+  const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // ---------- settings (kept in this browser) ----------
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  const cfg = Object.assign({ silence: 2, strict: 'normal', interim: false }, load('lab.voice.cfg', {}));
+  const cfg = Object.assign({ silence: 2, strict: 'normal', interim: false, phrase: 'note', custom: '' }, load('lab.voice.cfg', {}));
+  cfg.test = false;
   $('labSilence').value = cfg.silence; $('labSilenceOut').textContent = Number(cfg.silence).toFixed(1);
   $('labStrict').value = cfg.strict; $('labInterim').checked = cfg.interim;
   $('labSilence').oninput = (e) => { cfg.silence = Number(e.target.value); $('labSilenceOut').textContent = cfg.silence.toFixed(1); save('lab.voice.cfg', cfg); };
   $('labStrict').onchange = (e) => { cfg.strict = e.target.value; save('lab.voice.cfg', cfg); log('setting', `Wake word strictness: ${cfg.strict}`); };
   $('labInterim').onchange = (e) => { cfg.interim = e.target.checked; save('lab.voice.cfg', cfg); };
+  $('labPhrase').value = cfg.phrase; $('labCustom').value = cfg.custom;
+  function showPhrase() {
+    $('labCustomRow').hidden = cfg.phrase !== 'custom';
+    $('labSay').textContent = phraseSay();
+  }
+  $('labPhrase').onchange = (e) => { cfg.phrase = e.target.value; save('lab.voice.cfg', cfg); showPhrase(); log('setting', `Wake phrase: ${phraseSay()}`); };
+  $('labCustom').onchange = (e) => { cfg.custom = e.target.value.trim(); save('lab.voice.cfg', cfg); showPhrase(); log('setting', `Wake phrase: ${phraseSay()}`); };
+  $('labTest').onchange = (e) => {
+    cfg.test = e.target.checked;
+    log('setting', cfg.test ? 'Mic test on: only logging what\'s heard' : 'Mic test off');
+    if (typeof setState === 'function' && state !== 'off') setState(state);
+  };
 
   // ---------- log ----------
   const clock = () => new Date().toLocaleTimeString('en-GB');
@@ -38,6 +60,11 @@
     while (logEl.children.length > 300) logEl.lastChild.remove();
   }
   $('labClearLog').onclick = () => { logEl.innerHTML = ''; };
+  $('labCopyLog').onclick = () => {
+    const lines = [...logEl.children].reverse().map((li) => li.textContent);
+    const head = `Earmark voice notes lab. ${navigator.userAgent}\nWake phrase: ${phraseSay()}, strictness ${cfg.strict}, silence ${cfg.silence}s`;
+    copyText(`${head}\n\n${lines.join('\n')}`, 'Log copied');
+  };
 
   // ---------- player and read-along ----------
   const fmt = (t) => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -113,40 +140,52 @@
     return hits / w.length >= 0.6;
   }
 
+  // The accepted wordings of the chosen phrase, at the chosen strictness.
+  function phraseSource() {
+    if (cfg.phrase === 'custom') {
+      const w = words(cfg.custom);
+      return w.length ? escape(w.join(' ')) : PHRASES.earmark[cfg.strict];
+    }
+    return (PHRASES[cfg.phrase] || PHRASES.note)[cfg.strict];
+  }
+  function phraseSay() {
+    if (cfg.phrase === 'custom') return words(cfg.custom).length ? `"${cfg.custom}"` : '"Earmark" (type your phrase in Settings)';
+    return (PHRASES[cfg.phrase] || PHRASES.note).say;
+  }
+  const endRe = () => new RegExp(` (?:${phraseSource()}) $`);
+  const anyRe = () => new RegExp(` (?:${phraseSource()}) `);
+
   // Should this be ignored as the article itself, heard through the speaker?
-  // Text with the wake word at the end only counts as the article if the
-  // sentence being read contains the wake word too.
+  // Text with the wake phrase at the end only counts as the article if the
+  // sentence being read contains the phrase too.
   function isEcho(text) {
     if (!matchesReading(text)) return false;
     if (wakeIn(text) === null) return true;
     const near = norm([spans[nowIdx - 1], spans[nowIdx], spans[nowIdx + 1]].map((s) => s?.text || '').join(' '));
-    return WAKE[cfg.strict].words.some((ww) => near.includes(` ${ww} `));
+    return anyRe().test(near);
   }
 
-  // "Earmark" at the end of what was heard? Returns what came before it, or null.
+  // The wake phrase at the end of what was heard? Returns what came before it, or null.
   function wakeIn(text) {
-    const rule = WAKE[cfg.strict];
     const t = norm(text);
-    for (const ww of rule.words) {
-      if (t.endsWith(` ${ww} `)) {
-        const before = t.slice(0, t.length - ww.length - 2).trim();
-        if (rule.alone && before) return null;
-        return before;
-      }
-    }
-    return null;
+    const m = t.match(endRe());
+    if (!m) return null;
+    const before = t.slice(0, m.index).trim();
+    if (ALONE[cfg.strict] && before) return null;
+    return before;
   }
 
   // ---------- listening ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { $('labSupport').hidden = false; micBtn.disabled = true; log('error', 'Speech recognition is not supported in this browser'); return; }
 
+  let round = 0;  // bumped on every wake and mic change, so stale callbacks do nothing
   let micOn = false, state = 'off', rec = null, wakeTimer = null, silenceTimer = null, giveUpTimer = null;
   let note = { at: 0, sentence: '', finals: '', interim: '', wasPlaying: false };
-  const LABELS = { off: 'Mic off', listening: 'Listening for "Earmark"', prompt: 'Asking for your note', dictating: 'Taking your note', saving: 'Saving' };
+  const LABELS = { off: 'Mic off', listening: 'Listening for the wake phrase', prompt: 'Asking for your note', dictating: 'Taking your note', saving: 'Saving' };
   function setState(s) {
     state = s;
-    stateEl.dataset.state = s; stateEl.textContent = LABELS[s];
+    stateEl.dataset.state = s; stateEl.textContent = cfg.test && s === 'listening' ? 'Mic test: only logging' : LABELS[s];
     micBtn.textContent = micOn ? 'Mic on' : 'Mic off';
     micBtn.setAttribute('aria-pressed', String(micOn));
     micBtn.classList.toggle('on', micOn);
@@ -184,12 +223,13 @@
   }
 
   function heardInterim(text) {
-    if (cfg.interim) log('partial', text);
+    if (cfg.interim || cfg.test) log('partial', text);
+    if (cfg.test) return;
     if (state === 'listening') {
       clearTimeout(wakeTimer);
       if (wakeIn(text) !== null && !isEcho(text)) {
         // "Earmark" is the last thing heard: wait for the pause after it
-        wakeTimer = setTimeout(() => wake(text, 'followed by a pause'), WAKE[cfg.strict].pause);
+        wakeTimer = setTimeout(() => wake(text, 'followed by a pause'), PAUSE[cfg.strict]);
       }
     } else if (state === 'dictating') {
       note.interim = text;
@@ -200,12 +240,13 @@
   function heardFinal(text, conf) {
     log('heard', `"${text}"${conf ? ` (${Math.round(conf * 100)}% sure)` : ''}`);
     clearTimeout(wakeTimer);
+    if (cfg.test) return;
     if (state === 'listening') {
       if (isEcho(text)) return log('ignored', 'Matches the sentence being read');
       const before = wakeIn(text);
       if (before === null) {
-        if (/\b(ear ?mark)\b/.test(norm(text))) log('ignored', 'Heard "Earmark" but more speech followed it, or strict mode wants it alone');
-        else log('ignored', 'No wake word');
+        if (anyRe().test(norm(text))) log('ignored', 'Heard the wake phrase, but more speech followed it, or strict mode wants it on its own');
+        else log('ignored', 'No wake phrase');
         return;
       }
       wake(text, 'end of phrase');
@@ -223,16 +264,17 @@
     if (state !== 'listening') return;
     clearTimeout(wakeTimer);
     note = { at: audio.currentTime, sentence: spans[nowIdx]?.text || '', finals: '', interim: '', wasPlaying: !audio.paused };
-    log('wake', `Wake word in "${text}" (${why}) at ${fmt(note.at)}. Pausing.`);
+    log('wake', `Wake phrase in "${text}" (${why}) at ${fmt(note.at)}. Pausing.`);
     pausedByUs = true; audio.pause();
+    const mine = ++round;
     setState('prompt');
     stopRec();  // so we don't hear our own prompt
     speak("What's your note?", () => {
-      if (!micOn) return;
+      if (!micOn || round !== mine || state !== 'prompt') return;
       setState('dictating');
       log('system', 'Dictating. Stop talking to save, or say "cancel".');
       startRec();
-      giveUpTimer = setTimeout(() => { if (state === 'dictating' && !note.finals && !note.interim) { log('decision', 'Nothing heard, carrying on'); finish(); } }, GIVE_UP);
+      giveUpTimer = setTimeout(() => { if (round === mine && state === 'dictating' && !note.finals && !note.interim) { log('decision', 'Nothing heard, carrying on'); finish(); } }, GIVE_UP);
     });
   }
 
@@ -298,12 +340,13 @@
     micOn = true;
     if (audio.paused) pausedSince = Date.now();
     setState('listening');
-    log('system', `Mic on. Strictness ${cfg.strict}, save after ${cfg.silence}s of silence.`);
+    log('system', `Mic on. Wake phrase ${phraseSay()}, strictness ${cfg.strict}, save after ${cfg.silence}s of silence.`);
     keepAwake();
     startRec();
   }
   function micOff(why) {
     micOn = false;
+    round++;
     clearTimeout(wakeTimer); clearTimeout(silenceTimer); clearTimeout(giveUpTimer);
     stopRec();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -322,6 +365,7 @@
     }
   }, 5000);
 
+  showPhrase();
   setState('off');
   log('system', 'Ready. Turn the mic on, then press play.');
 })();
