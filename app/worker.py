@@ -26,6 +26,7 @@ _wake = threading.Event()
 _current: dict = {"id": None}
 _helper: dict = {"seen": 0.0, "job": None, "skip": set()}
 _lewis: set[str] = set()  # articles Speechify couldn't take, waiting for Lewis
+_engine: dict[str, str] = {}  # article id: which engine the server is voicing it with
 
 
 class Cancelled(Exception):
@@ -41,6 +42,15 @@ def enqueue(article_id: str, front: bool = False) -> None:
         else:
             _waiting.append(article_id)
     _wake.set()
+
+
+def engine_of(article: dict) -> str | None:
+    """Who's voicing an article right now ("Speechify" or "Lewis"), or None if nobody is."""
+    if article.get("status") != "processing":
+        return None
+    if article.get("helper_token"):
+        return "Lewis"
+    return _engine.get(article["id"])
 
 
 def ahead_of(article_id: str) -> int | None:
@@ -134,6 +144,8 @@ def process(article_id: str) -> None:
     article = db.get(article_id)
     if not article:
         return
+    use_speechify = article_id not in _lewis and speechify.usable()
+    _engine[article_id] = "Speechify" if use_speechify else "Lewis"
     db.update(article_id, status="processing", progress=0, error=None, helper_token=None, helper_at=None)
     try:
         html = extract.fetch(article["url"])
@@ -152,7 +164,7 @@ def process(article_id: str) -> None:
                 db.update(article_id, progress=round(p, 3))
 
         out = config.AUDIO_DIR / f"{article_id}.mp3"
-        if article_id not in _lewis and speechify.usable():
+        if use_speechify and speechify.usable():
             voice = speechify.choose_voice(article["author"])
             if speechify.fits(speechify.estimate(article)):
                 try:
@@ -164,8 +176,10 @@ def process(article_id: str) -> None:
                     log.info("Speechify couldn't voice %s (%s), Lewis will", article_id, e)
                     db.update(article_id, progress=0)
                     last["p"] = 0.0
+            _engine[article_id] = "Lewis"
             if _for_lewis(article_id):
                 return
+        _engine[article_id] = "Lewis"
         segments, duration = tts.render(article, out, progress)
         db.update(article_id, segments=segments, duration=duration, status="ready", progress=1, voice=None)
         log.info("ready: %s (%.0fs audio)", info["title"], duration)
@@ -199,6 +213,7 @@ def _run() -> None:
             process(article_id)
         finally:
             _current["id"] = None
+            _engine.pop(article_id, None)
             if article_id not in _waiting:  # not handed on to the helper
                 _helper["skip"].discard(article_id)
                 _lewis.discard(article_id)

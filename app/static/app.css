@@ -291,3 +291,12 @@ body:not(.reading) .toast { bottom: 32px; }
 #voice .bar span { display: block; height: 100%; background: var(--accent); }
 .checkrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .item-meta .voice { color: var(--text-muted); }
+
+/* ---------- engine tag: who's voicing an article right now ---------- */
+.engine { display: inline-flex; align-items: center; gap: 6px; padding: 1px 7px; border: 2px solid var(--border);
+  background: var(--surface); color: var(--text); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+p.engine { margin: 0 0 10px; width: fit-content; }
+.engine .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: engine-pulse 1.1s ease-in-out infinite; }
+@keyframes engine-pulse { 50% { opacity: .2; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .engine .dot { animation: none; } }
+.engine + .busy::before { content: none; }

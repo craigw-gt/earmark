@@ -72,6 +72,7 @@ templates.env.filters["published"] = published_label
 templates.env.globals["app_name"] = config.APP_NAME
 templates.env.globals["now"] = time.time
 templates.env.globals["ahead_of"] = worker.ahead_of
+templates.env.globals["engine_of"] = worker.engine_of
 templates.env.globals["helper_name"] = config.HELPER_NAME
 templates.env.globals["voice_label"] = speechify.label
 
@@ -274,7 +275,8 @@ def article_status(request: Request, article_id: str):
     require_login(request)
     a = article_or_404(article_id)
     return {"status": a["status"], "progress": a["progress"], "error": a["error"], "title": a["title"],
-            "ahead": worker.ahead_of(a["id"]), "where": "helper" if a["helper_token"] else "server"}
+            "ahead": worker.ahead_of(a["id"]), "where": "helper" if a["helper_token"] else "server",
+            "engine": worker.engine_of(a)}
 
 
 @app.get("/a/{article_id}/audio.mp3")
