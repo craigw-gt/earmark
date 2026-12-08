@@ -1,0 +1,70 @@
+# Earmark: notes for Claude Code
+
+Earmark is a private, self-hosted web app. You share or paste an article link, and it strips the page down to the article, voices it with an open-source text-to-speech model, and keeps the audio, text and your notes in a personal library. One owner per install, behind a passcode. The repository is public and MIT-licensed, so **never commit personal details**: no domains, IP addresses, passcodes, keys or names.
+
+## How to work in this repo
+
+- The owner is a product designer, not a developer. Explain changes in plain language and show visual changes (screenshots) before calling them done.
+- British English everywhere, in UI copy and docs. Don't use em dashes (—) in any written text, including UI copy, docs and commit messages.
+- Keep it simple and cheap to run: one small VPS, no paid APIs, no build step, no JavaScript framework.
+- After any change to a stylesheet or template, bump the `?v=` number on the stylesheet link in `app/templates/base.html` so phones don't keep an old cached copy.
+
+## Stack
+
+- **Python 3.13**, FastAPI with Jinja2 templates, served by uvicorn. kokoro-onnx doesn't support Python 3.14 yet, so the server uses a uv-managed 3.13.
+- **SQLite** (WAL mode, foreign keys on) in `data/earmark.db`; audio in `data/audio/`.
+- **Extraction:** httpx fetch with a browser User-Agent, then trafilatura for the text and metadata. Keywords come from YAKE, filtered by wordfreq so they aren't too generic.
+- **Voice:** kokoro-onnx 0.6.x (`models/kokoro-v1.0.onnx` and `models/voices-v1.0.bin`), voice `bm_lewis`, language `en-gb`. Phonemisation runs under a lock, but sentences are voiced in parallel threads, one per core, capped at 4. ffmpeg encodes 64k mono MP3, with PCM piped in so memory stays flat. Per-sentence timings drive the read-along highlight and a WebVTT transcript.
+- **Frontend:** plain server-rendered HTML plus small vanilla JS files. It's a PWA with a share target (`/share`), so it appears in the Android share menu. A Media Session handles lock-screen controls.
+
+## Layout
+
+- `app/config.py`: settings read from `.env`. See `.env.example`.
+- `app/db.py`: schema and queries. Tables are `articles`, `notes` (cascade on delete) and `settings`.
+- `app/extract.py`: fetching, cleaning, sentence splitting, keywords and link finding (`find_urls` handles several links at once).
+- `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
+- `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it.
+- `app/main.py`: all routes and the `THEMES` registry, which maps each theme id to its label, stylesheet and browser bar colour.
+- `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
+- `app/static/`: one stylesheet per theme, plus `app.js`, `article.js` (player, read-along, notes, timeline map, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
+- `deploy/`: `setup.sh` (one-time install), `update.sh` (git pull, reinstall, restart) and the systemd unit.
+- `scripts/`: model download and icon generation.
+- `design/`: design.md files used to create the themes.
+
+## Themes
+
+There are 13, switchable under Feed → Appearance. Deconstructivist (`app.css`) is the default. The others are Modular synth, Lambe-lambe, Editorial, Zine, Journal, Broadsheet, Index, Magazine, Specimen, Night shift, Drafting and Route plate. Every theme styles the same templates, so a template change has to be checked in all of them. Every theme also carries the tag rollover "jiggle", which runs on mouse or trackpad only and respects reduced motion.
+
+## Features in place
+
+- Paste one link or up to 25, one per line. They're queued and voiced in order, and each waiting article shows how many are ahead of it.
+- Android share-sheet adding.
+- A library with search (covering titles, text, keywords and notes), favourites and keyword filters.
+- An article page with a player, read-along highlighting and a timeline map with note pins.
+- Timestamped notes: tapping Note pauses playback, and saving resumes it.
+- Discuss with Claude (hands the text and notes over, never using the owner's account), Copy text, and share links for a single article.
+- A private podcast feed (RSS with a VTT transcript) for apps such as AntennaPod. Spotify can't take private feeds.
+- Login by passcode, with rate limiting.
+
+## Running locally
+
+```
+uv venv --python 3.13 && uv pip install -r requirements.txt
+bash scripts/download_models.sh
+cp .env.example .env   # set PASSCODE and SECRET_KEY
+uvicorn app.main:app --reload
+```
+
+Voicing is slow on a laptop without the models. To work on the UI, seed a few articles into the database directly rather than waiting for renders.
+
+## Deployment
+
+The app runs on a small Ubuntu VPS (1 vCore, 2GB). There, the code lives at `/opt/earmark`, runs as the `earmark` user under systemd, and sits behind Caddy for automatic HTTPS. To ship a change: commit and push to GitHub, then on the server run `sudo bash /opt/earmark/deploy/update.sh`. The owner will give you the server address. It isn't recorded here because the repo is public.
+
+On one core, a 10-minute article takes about 8 minutes to voice.
+
+## Backlog
+
+1. **Resume playback.** Remember where each recording was stopped and continue from there. Store the position on the server, not just in the browser, so it carries across devices. Show progress on library cards too.
+2. **Automatic deploys.** A GitHub Action that runs `update.sh` over SSH on every push to `main`, so there's no manual server step.
+3. **Email newsletters (maybe).** Earmark would check a dedicated mailbox over IMAP, take only messages forwarded from the owner's address, clean the email HTML and voice it. For now, newsletters' "view in browser" links work.
