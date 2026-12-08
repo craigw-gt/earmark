@@ -41,6 +41,9 @@
     {% if not public %}
     <button class="btn icon {% if a.favourite %}on{% endif %}" id="favBtn" type="button" aria-pressed="{{ 'true' if a.favourite else 'false' }}" aria-label="Favourite">★</button>
     <button class="btn" id="shareBtn" type="button">{% if share_url %}Shared link{% else %}Share{% endif %}</button>
+    <form class="danger" method="post" action="/a/{{ a.id }}/delete" onsubmit="return confirm('Delete this article and its audio?')">
+      <button class="btn" type="submit">Delete</button>
+    </form>
     {% endif %}
   </div>
 
@@ -71,11 +74,6 @@
     <p>{% for s in para %}<span class="s" data-p="{{ pi }}" data-s="{{ loop.index0 }}">{{ s }}</span> {% endfor %}</p>
     {% endfor %}
   </div>
-  {% if not public %}
-  <form class="danger" method="post" action="/a/{{ a.id }}/delete" onsubmit="return confirm('Delete this article and its audio?')">
-    <button class="btn ghost small" type="submit">Delete from library</button>
-  </form>
-  {% endif %}
   {% endif %}
 </article>
 

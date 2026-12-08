@@ -166,7 +166,7 @@ body.reading main { padding-bottom: 220px; }
 .working .bar { height: 14px; background: var(--surface-strong); border: var(--rule); }
 .working .bar span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--primary) 0 8px, var(--text) 8px 16px); transition: width .6s; }
 .failed { box-shadow: 5px 5px 0 var(--primary); }
-.danger { margin-top: var(--lg); text-align: center; } .danger .btn { color: var(--bad); }
+.danger { display: contents; } .danger .btn { color: var(--bad); }
 
 /* the transcript: calm, straight, readable */
 .transcript { font: 400 19px/1.7 var(--body); margin-top: var(--lg); border-top: 3px solid var(--border); padding-top: var(--md); }

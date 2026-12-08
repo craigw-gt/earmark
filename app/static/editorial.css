@@ -152,7 +152,7 @@ body.reading main { padding-bottom: 240px; }
 .working .bar { height: 8px; border-radius: var(--r-tag); background: var(--color-mist-gray); overflow: hidden; }
 .working .bar span { display: block; height: 100%; background: #000; transition: width .6s; }
 .failed { background: #000; color: #fff; } .failed .btn:not(.primary) { color: #fff; border-color: #fff; }
-.danger { margin-top: 40px; text-align: center; } .danger .btn { color: var(--bad); border-color: var(--bad); }
+.danger { display: contents; } .danger .btn { color: var(--bad); border-color: var(--bad); }
 
 /* transcript: a large white card; the one place line-height opens up for long reading */
 .transcript { font: 450 18px/1.5 var(--font-sans); letter-spacing: -0.011em; margin-top: 24px; background: var(--color-paper-white);
