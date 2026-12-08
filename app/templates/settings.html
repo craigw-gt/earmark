@@ -18,6 +18,37 @@
   <p class="hint">Treat this address like a password: anyone with it can hear your library. It's marked so podcast directories won't list it.</p>
 </section>
 
+<section class="card prose" id="voice">
+  <h2>Voices</h2>
+  {% if not speechify_on %}
+  <p>Lewis reads every article, voiced on your own server or computer. To use Speechify's voices as well, add <code>SPEECHIFY_API_KEY</code> to the server's settings.</p>
+  {% else %}
+  {% if checked_now == 'ok' %}<p class="status good"><strong>Checked just now: Speechify is working.</strong></p>
+  {% elif checked_now == 'fail' and not problem %}<p class="status bad"><strong>Checked just now: Speechify didn't answer properly.</strong> Earmark will warn you if it keeps happening.</p>{% endif %}
+  {% if problem %}
+  <p class="status bad"><strong>Not working since {{ problem.since|when }}.</strong> {% if problem.kind == 'refused' %}Speechify refused Earmark's key, so it may have been removed, blocked or replaced. If you've made a new key, put it on the server and check again.{% elif problem.kind == 'down' %}Speechify isn't answering. This is usually temporary.{% else %}Speechify keeps turning requests down.{% endif %} Lewis reads new articles until it works again.</p>
+  <p class="hint">What Speechify said: <code>{{ problem.detail }}</code></p>
+  {% elif lewis_only %}
+  <p>Speechify is switched off, so Lewis reads every article.</p>
+  {% elif full %}
+  <p>This month's free allowance has run out, so Lewis reads new articles until next month.</p>
+  {% else %}
+  <p>New articles are read by one of nine Speechify voices, matched to the author's name where Earmark can guess it, and the same author always gets the same voice. If Speechify can't, Lewis reads instead.</p>
+  {% endif %}
+  <p>{{ "{:,}".format(used) }} of {{ "{:,}".format(allowance) }} free characters used in {{ month }}.</p>
+  <div class="bar"><span style="width: {{ [100, (used * 100 / allowance)|round]|min }}%"></span></div>
+  <form method="post" action="/settings/voice" class="theme-pick">
+    <button class="btn {% if not lewis_only %}primary{% endif %}" name="mode" value="auto" type="submit" aria-pressed="{{ 'false' if lewis_only else 'true' }}">Speechify voices</button>
+    <button class="btn {% if lewis_only %}primary{% endif %}" name="mode" value="lewis" type="submit" aria-pressed="{{ 'true' if lewis_only else 'false' }}">Always Lewis</button>
+  </form>
+  <form method="post" action="/settings/voice/check" class="checkrow">
+    <button class="btn ghost" type="submit">Check Speechify now</button>
+    <span class="hint">{% if checked %}Last checked {{ checked|when }}. {% endif %}Earmark checks every few hours.</span>
+  </form>
+  <p class="hint">Article text is sent to Speechify to be voiced. All the voices are AI-generated, and each article is labelled with the one that read it.</p>
+  {% endif %}
+</section>
+
 <section class="card prose">
   <h2>Appearance</h2>
   <form method="post" action="/settings/theme" class="theme-pick">
@@ -30,7 +61,6 @@
 
 <section class="card prose">
   <h2>About</h2>
-  <p>Voice: <code>{{ voice }}</code> (Kokoro, running on your own server).</p>
   <form method="post" action="/logout"><button class="btn ghost" type="submit">Log out on this device</button></form>
 </section>
 {% endblock %}

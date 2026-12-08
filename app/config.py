@@ -33,6 +33,12 @@ FFMPEG = _env("FFMPEG", "ffmpeg")  # path to ffmpeg, if it isn't on the PATH
 HELPER_KEY = _env("HELPER_KEY")
 HELPER_NAME = _env("HELPER_NAME", "your computer")  # shown as "Voicing on your computer"
 
+# Optional: Speechify's API for nicer voices, on its free monthly allowance.
+# Article text is sent to Speechify. Without a key, Lewis (Kokoro) reads everything.
+SPEECHIFY_API_KEY = _env("SPEECHIFY_API_KEY")
+SPEECHIFY_MODEL = _env("SPEECHIFY_MODEL", "simba-3.5")
+SPEECHIFY_MONTHLY = int(_env("SPEECHIFY_MONTHLY", "333000"))  # free characters a month on that model
+
 # Days a login lasts on a device
 SESSION_DAYS = int(_env("SESSION_DAYS", "90"))
 

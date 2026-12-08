@@ -55,6 +55,26 @@ def _silence(seconds: float) -> np.ndarray:
     return np.zeros(int(SAMPLE_RATE * seconds), dtype=np.float32)
 
 
+def silence(seconds: float) -> np.ndarray:
+    return _silence(seconds)
+
+
+def encoder(article: dict, path: Path) -> subprocess.Popen:
+    """ffmpeg, waiting for 24kHz mono float PCM on stdin, writing an MP3."""
+    return subprocess.Popen(
+        [
+            config.FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",
+            "-codec:a", "libmp3lame", "-b:a", config.MP3_BITRATE, "-ac", "1",
+            "-id3v2_version", "3",
+            "-metadata", f"title={article['title']}",
+            "-metadata", f"artist={article.get('site') or ''}",
+            str(path),
+        ],
+        stdin=subprocess.PIPE,
+    )
+
+
 def intro_line(article: dict) -> str:
     parts = [article["title"].rstrip(".") + "."]
     if article.get("author") and article.get("site"):
@@ -71,18 +91,7 @@ def render(article: dict, out_path: Path, on_progress=None) -> tuple[list[dict],
     total = sum(len(p) for p in paragraphs) + 1
     tmp = out_path.with_suffix(".part.mp3")
 
-    ffmpeg = subprocess.Popen(
-        [
-            config.FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",
-            "-codec:a", "libmp3lame", "-b:a", config.MP3_BITRATE, "-ac", "1",
-            "-id3v2_version", "3",
-            "-metadata", f"title={article['title']}",
-            "-metadata", f"artist={article.get('site') or ''}",
-            str(tmp),
-        ],
-        stdin=subprocess.PIPE,
-    )
+    ffmpeg = encoder(article, tmp)
 
     segments: list[dict] = []
     clock = 0.0

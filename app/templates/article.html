@@ -10,7 +10,7 @@
 {% block main %}
 <article class="doc" data-id="{{ a.id }}">
   <header class="doc-head">
-    <p class="kicker">{{ a.site or '' }}{% if a.published %} · {{ a.published|published }}{% endif %}{% if a.status == 'ready' %} · {{ a.duration|duration }} listen{% endif %}</p>
+    <p class="kicker">{{ a.site or '' }}{% if a.published %} · {{ a.published|published }}{% endif %}{% if a.status == 'ready' %} · {{ a.duration|duration }} listen · AI voice: {{ voice_label(a.voice) }}{% endif %}</p>
     <h1>{% if a.title %}{{ a.title }}{% elif a.status == 'failed' %}{{ a.url|truncate(70) }}{% else %}Fetching article…{% endif %}</h1>
     {% if a.author %}<p class="byline">By {{ a.author }}</p>{% endif %}
     <p><a class="source" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Open original<span class="g"> ↗</span></a></p>

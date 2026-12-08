@@ -1,8 +1,11 @@
 """Background queue: one article at a time, so a small server isn't swamped.
 
-A helper computer (see scripts/helper.py) can take waiting articles and voice
-them faster. While it's checking in, the server leaves the queue to it, and
-voices articles itself whenever the helper goes quiet."""
+When Speechify is working (see speechify.py), the server voices every article
+with it, since that's quick for the server. Otherwise Lewis (Kokoro) reads.
+
+A helper computer (see scripts/helper.py) can take Lewis's work and do it
+faster. While it's checking in, the server leaves those articles to it, and
+voices them itself whenever the helper goes quiet."""
 import collections
 import logging
 import secrets
@@ -10,7 +13,7 @@ import threading
 import time
 import traceback
 
-from . import config, db, extract, tts
+from . import config, db, extract, speechify, tts
 
 log = logging.getLogger("earmark.worker")
 
@@ -22,6 +25,7 @@ _waiting: "collections.deque[str]" = collections.deque()
 _wake = threading.Event()
 _current: dict = {"id": None}
 _helper: dict = {"seen": 0.0, "job": None, "skip": set()}
+_lewis: set[str] = set()  # articles Speechify couldn't take, waiting for Lewis
 
 
 class Cancelled(Exception):
@@ -61,10 +65,13 @@ def helper_online() -> bool:
 
 def helper_claim() -> dict | None:
     """Hand the next waiting article to the helper, or None if there isn't one."""
+    speechify_on = speechify.usable()
     with _lock:
         for article_id in list(_waiting):
             if article_id in _helper["skip"]:
                 continue  # the helper couldn't do this one, so the server will
+            if speechify_on and article_id not in _lewis:
+                continue  # the server will voice this one with Speechify
             _waiting.remove(article_id)
             article = db.get(article_id)
             if not article or article["status"] == "ready":
@@ -79,6 +86,7 @@ def helper_claim() -> dict | None:
 
 
 def helper_finished(article_id: str) -> None:
+    _lewis.discard(article_id)
     if _helper["job"] == article_id:
         _helper["job"] = None
 
@@ -87,7 +95,8 @@ def helper_release(article_id: str) -> None:
     """Take an article back from the helper and voice it on the server."""
     db.update(article_id, status="queued", progress=0, helper_token=None, helper_at=None)
     _helper["skip"].add(article_id)
-    helper_finished(article_id)
+    if _helper["job"] == article_id:
+        _helper["job"] = None
     enqueue(article_id, front=True)
 
 
@@ -99,15 +108,27 @@ def _reclaim_stale() -> None:
 
 def _next_for_server() -> str | None:
     online = helper_online()
+    speechify_on = speechify.usable()
     with _lock:
         for article_id in list(_waiting):
-            if not online or article_id in _helper["skip"]:
+            if (speechify_on and article_id not in _lewis) or not online or article_id in _helper["skip"]:
                 _waiting.remove(article_id)
                 return article_id
     return None
 
 
 # ---------- voicing on the server ----------
+
+def _for_lewis(article_id: str) -> bool:
+    """Speechify can't take this one. If the helper's there, hand it over
+    (it's faster) and return True; otherwise the server reads it with Lewis."""
+    if not helper_online() or article_id in _helper["skip"]:
+        return False
+    _lewis.add(article_id)
+    db.update(article_id, status="queued", progress=0)
+    enqueue(article_id, front=True)
+    return True
+
 
 def process(article_id: str) -> None:
     article = db.get(article_id)
@@ -130,8 +151,23 @@ def process(article_id: str) -> None:
                 last["p"] = p
                 db.update(article_id, progress=round(p, 3))
 
-        segments, duration = tts.render(article, config.AUDIO_DIR / f"{article_id}.mp3", progress)
-        db.update(article_id, segments=segments, duration=duration, status="ready", progress=1)
+        out = config.AUDIO_DIR / f"{article_id}.mp3"
+        if article_id not in _lewis and speechify.usable():
+            voice = speechify.choose_voice(article["author"])
+            if speechify.fits(speechify.estimate(article)):
+                try:
+                    segments, duration = speechify.render(article, voice, out, progress)
+                    db.update(article_id, segments=segments, duration=duration, status="ready", progress=1, voice=voice)
+                    log.info("ready: %s (%.0fs audio, %s)", info["title"], duration, speechify.label(voice))
+                    return
+                except speechify.Unavailable as e:
+                    log.info("Speechify couldn't voice %s (%s), Lewis will", article_id, e)
+                    db.update(article_id, progress=0)
+                    last["p"] = 0.0
+            if _for_lewis(article_id):
+                return
+        segments, duration = tts.render(article, out, progress)
+        db.update(article_id, segments=segments, duration=duration, status="ready", progress=1, voice=None)
         log.info("ready: %s (%.0fs audio)", info["title"], duration)
     except Cancelled:
         (config.AUDIO_DIR / f"{article_id}.mp3").unlink(missing_ok=True)
@@ -149,6 +185,10 @@ def _run() -> None:
             _reclaim_stale()
         except Exception:
             log.error("reclaim failed\n%s", traceback.format_exc())
+        try:
+            speechify.maybe_check()
+        except Exception:
+            log.error("Speechify check failed\n%s", traceback.format_exc())
         article_id = _next_for_server()
         if not article_id:
             _wake.wait(2)
@@ -159,7 +199,9 @@ def _run() -> None:
             process(article_id)
         finally:
             _current["id"] = None
-            _helper["skip"].discard(article_id)
+            if article_id not in _waiting:  # not handed on to the helper
+                _helper["skip"].discard(article_id)
+                _lewis.discard(article_id)
 
 
 def start() -> None:

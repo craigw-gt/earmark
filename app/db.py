@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS articles (
     helper_token TEXT,         -- set while a helper computer is voicing it
     helper_at   REAL,          -- last time that helper reported progress
     position    REAL,          -- seconds listened to, saved by the player (duration = finished)
-    position_at REAL           -- when that was saved
+    position_at REAL,          -- when that was saved
+    voice       TEXT           -- Speechify voice id, or NULL for Lewis (Kokoro)
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -67,7 +68,8 @@ def init() -> None:
     with db() as c:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
-        for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL")):
+        for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
+                           ("voice", "TEXT")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -81,6 +83,18 @@ def setting(key: str, make_default=None) -> str:
         value = make_default() if make_default else ""
         c.execute("INSERT INTO settings(key, value) VALUES(?, ?)", (key, value))
         return value
+
+
+def get_setting(key: str, default: str = "") -> str:
+    with db() as c:
+        row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+
+def put_setting(key: str, value: str) -> None:
+    with db() as c:
+        c.execute("INSERT INTO settings(key, value) VALUES(?, ?) "
+                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
 
 
 def feed_token() -> str:

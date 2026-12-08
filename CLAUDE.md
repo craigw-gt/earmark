@@ -6,7 +6,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 
 - The owner is a product designer, not a developer. Explain changes in plain language and show visual changes (screenshots) before calling them done.
 - British English everywhere, in UI copy and docs. Don't use em dashes (—) in any written text, including UI copy, docs and commit messages.
-- Keep it simple and cheap to run: one small VPS, no paid APIs, no build step, no JavaScript framework.
+- Keep it simple and cheap to run: one small VPS, no paid APIs, no build step, no JavaScript framework. (Speechify is used only on its free allowance, and Lewis takes over when that runs out.)
 - After any change to a stylesheet or template, bump the `?v=` number on the stylesheet link in `app/templates/base.html` so phones don't keep an old cached copy.
 
 ## Stack
@@ -15,6 +15,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - **SQLite** (WAL mode, foreign keys on) in `data/earmark.db`; audio in `data/audio/`.
 - **Extraction:** httpx fetch with a browser User-Agent, then trafilatura for the text and metadata. Keywords come from YAKE, filtered by wordfreq so they aren't too generic.
 - **Voice:** kokoro-onnx 0.6.x (`models/kokoro-v1.0.onnx` and `models/voices-v1.0.bin`), voice `bm_lewis`, language `en-gb`. Phonemisation runs under a lock, but sentences are voiced in parallel threads, one per core, capped at 4. ffmpeg encodes 64k mono MP3, with PCM piped in so memory stays flat. Per-sentence timings drive the read-along highlight and a WebVTT transcript.
+- **Speechify (optional):** with `SPEECHIFY_API_KEY` set, the server voices articles through Speechify's API first (model simba-3.5, raw 24kHz PCM, one paragraph per request, at most 3 at once and 1 a second). Word timings in its reply become the per-sentence timings. Lewis (Kokoro) is the backup.
 - **Frontend:** plain server-rendered HTML plus small vanilla JS files. It's a PWA with a share target (`/share`), so it appears in the Android share menu. A Media Session handles lock-screen controls.
 
 ## Layout
@@ -23,7 +24,9 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/db.py`: schema and queries. Tables are `articles`, `notes` (cascade on delete) and `settings`. New columns are added in `init()` for databases made before them.
 - `app/extract.py`: fetching, cleaning, sentence splitting, keywords and link finding (`find_urls` handles several links at once).
 - `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
-- `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes.
+- `app/speechify.py`: Speechify voicing, the voice pool and choosing a voice per author, the monthly character count, and problem tracking (the warning banner).
+- `app/names.py`: common first names, to guess an author's gender for the voice.
+- `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes. While Speechify is usable, the server takes every article itself and the helper only gets the ones Speechify couldn't do (they're read by Lewis).
 - `app/main.py`: all routes and the `THEMES` registry, which maps each theme id to its label, stylesheet and browser bar colour.
 - `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
 - `app/static/`: one stylesheet per theme (`app.css`, `editorial.css`), plus `app.js`, `article.js` (player, read-along, notes, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
@@ -47,6 +50,8 @@ There are two, switchable under Feed → Appearance: Deconstructivist (`app.css`
 - A private podcast feed (RSS with a VTT transcript) for apps such as AntennaPod. Spotify can't take private feeds.
 - Login by passcode, with rate limiting.
 - **Voicing helper.** The owner's own computer can voice articles for the server, several times faster. `scripts/helper.py` runs there and talks to `/helper/*` routes with a `HELPER_KEY` bearer token (those routes return 404 when no key is set). It claims an article, extracts and voices it locally, reports progress, then uploads the MP3, text and timings. Each claim carries its own token, so a late upload after the server has taken an article back is refused. Article pages show "Voicing on {HELPER_NAME}".
+- **Speechify voices.** Nine British voices (Alec, Edmund, Hugh, Michael, John; Imogen, Beatrice, Marnie, Marian), excluding Benjamin, Hamish and Catriona at the owner's request. The first author's first name picks a man's or woman's voice; the same author always gets the same voice (a hash picks within the pool, so keep the order of `VOICES`); no author means any voice. Each article uses one engine from start to finish: if Speechify fails partway, the whole article is redone by Lewis. The articles table's `voice` column holds the Speechify voice id, or NULL for Lewis. Cards and article pages say "AI voice: Name" (Speechify's API terms require disclosing AI voices). Feed → Voices shows the month's character count against `SPEECHIFY_MONTHLY`, an Always Lewis switch and a Check now button.
+- **Speechify warning.** A refused key (401/403) shows a warning on every signed-in page straight away; network errors, 5xx or other refusals do after 3 in a row. Lewis reads while it's showing. The worker re-checks with a free `GET /v1/voices` every 6 hours (hourly during a problem), and a success clears it. Running out of the allowance isn't a problem: it only shows under Feed → Voices.
 
 ## Running locally
 
@@ -69,5 +74,4 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 
 ## Backlog
 
-1. **Better voice on a free allowance.** Use Speechify's free API tier (500K characters a month, 333K on Simba 3.5; requests stop when it runs out, with no charges) and fall back to Kokoro after that. Choose the engine per article before voicing starts, so an article never mixes voices. Count each month's characters locally, and fall back to Kokoro if Speechify refuses a request. Voice one sentence per request so read-along timings still work. Label each card with the voice used, and add a setting to force Kokoro. First, check Speechify has a British voice the owner prefers to Lewis. Article text is sent to Speechify.
-2. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".
+1. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".

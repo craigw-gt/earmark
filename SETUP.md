@@ -129,6 +129,16 @@ Then start it, and leave it running:
 
 It says "Connected" and then shows each article as it voices it. Press Ctrl+C to stop. On a Mac, to have it start by itself whenever you log in, run `bash scripts/helper_login_item.sh` instead (and `bash scripts/helper_login_item.sh remove` to stop that). Its log is in `~/Library/Logs/earmark-helper.log`. The key only lets the helper take and return articles, not sign in, but keep it private anyway. To switch the helper off for good, delete the `HELPER_KEY` line on the server and restart.
 
+## 10. Nicer voices from Speechify (optional)
+
+Speechify's API has a free allowance (about 333,000 characters a month on its best model, roughly 30 to 40 average articles). Earmark uses it first and falls back to Lewis when it runs out, so there are never any charges. Each author gets a voice matched to their first name where Earmark can guess it, and keeps it. Bear in mind that the text of every article is sent to Speechify, and its terms apply.
+
+1. Sign up at speechify.ai's API console and create an API key.
+2. On the server, add it to the settings: `sudo nano /opt/earmark/.env`, add the line `SPEECHIFY_API_KEY=your-key`, save, then `sudo systemctl restart earmark`.
+3. Open **Feed → Voices** and press **Check Speechify now**.
+
+If Speechify stops accepting the key (for example it was removed or blocked) or stops answering, a warning appears at the top of every page and Lewis reads new articles until it works again. Earmark checks every few hours and clears the warning by itself. **Always Lewis** under Feed → Voices switches Speechify off.
+
 ---
 
 ## Looking after it

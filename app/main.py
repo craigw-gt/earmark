@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from . import config, db, extract, tts, worker
+from . import config, db, extract, speechify, tts, worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("earmark")
@@ -52,8 +52,13 @@ def date_label(ts) -> str:
     return datetime.fromtimestamp(ts).strftime("%-d %b %Y")
 
 
+def when_label(ts) -> str:
+    return datetime.fromtimestamp(ts).strftime("%-d %b at %H:%M")
+
+
 templates.env.filters["duration"] = duration_label
 templates.env.filters["date"] = date_label
+templates.env.filters["when"] = when_label
 
 
 def published_label(value) -> str:
@@ -68,6 +73,17 @@ templates.env.globals["app_name"] = config.APP_NAME
 templates.env.globals["now"] = time.time
 templates.env.globals["ahead_of"] = worker.ahead_of
 templates.env.globals["helper_name"] = config.HELPER_NAME
+templates.env.globals["voice_label"] = speechify.label
+
+
+def voice_alert(request: Request) -> dict | None:
+    """A problem with Speechify, shown as a warning on the owner's pages."""
+    if not speechify.enabled() or not logged_in(request):
+        return None
+    return speechify.problem()
+
+
+templates.env.globals["voice_alert"] = voice_alert
 
 THEMES = {  # id: (label, stylesheet, browser bar colour)
     "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
@@ -484,7 +500,7 @@ def helper_done(request: Request, article_id: str, token: str = Form(...), meta:
     finally:
         tmp.unlink(missing_ok=True)
     db.update(article_id, **info, segments=segments, duration=round(duration, 3), status="ready", progress=1,
-              error=None, helper_token=None, helper_at=None)
+              error=None, helper_token=None, helper_at=None, voice=None)
     worker.helper_finished(article_id)
     log.info("helper finished %s (%.0fs audio)", article_id, duration)
     return {"ok": True}
@@ -513,17 +529,34 @@ def settings_page(request: Request):
     feed = f"{config.BASE_URL}/f/{db.feed_token()}/feed.xml"
     return templates.TemplateResponse(
         request, "settings.html",
-        {"feed_url": feed, "voice": config.VOICE, "themes": THEMES},
+        {"feed_url": feed, "themes": THEMES, "speechify_on": speechify.enabled(),
+         "lewis_only": speechify.lewis_only(), "problem": speechify.problem(),
+         "used": speechify.used(), "allowance": config.SPEECHIFY_MONTHLY,
+         "full": speechify.allowance_full(), "month": datetime.now().strftime("%B"),
+         "checked": float(db.get_setting("speechify_checked") or 0) or None,
+         "checked_now": request.query_params.get("checked")},
     )
+
+
+@app.post("/settings/voice")
+def set_voice_mode(request: Request, mode: str = Form(...)):
+    require_login(request)
+    speechify.set_lewis_only(mode == "lewis")
+    return RedirectResponse("/settings#voice", status_code=303)
+
+
+@app.post("/settings/voice/check")
+def check_voice(request: Request):
+    require_login(request)
+    ok = speechify.check()
+    return RedirectResponse(f"/settings?checked={'ok' if ok else 'fail'}#voice", status_code=303)
 
 
 @app.post("/settings/theme")
 def set_theme(request: Request, theme: str = Form(...)):
     require_login(request)
     if theme in THEMES:
-        with db.db() as c:
-            c.execute("INSERT INTO settings(key, value) VALUES('theme', ?) "
-                      "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (theme,))
+        db.put_setting("theme", theme)
     return RedirectResponse("/settings", status_code=303)
 
 

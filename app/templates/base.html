@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/{{ t.css }}?v=21">
+  <link rel="stylesheet" href="/static/{{ t.css }}?v=22">
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
   {% block header %}
@@ -22,6 +22,12 @@
     </nav>
   </header>
   {% endblock %}
+  {% if not public %}{% set alert = voice_alert(request) %}{% if alert %}
+  <div class="alert" role="alert">
+    <p><strong>{% if alert.kind == 'refused' %}Speechify has stopped accepting Earmark's key{% elif alert.kind == 'down' %}Earmark can't reach Speechify{% else %}Speechify keeps turning requests down{% endif %}</strong></p>
+    <p>Since {{ alert.since|when }}. {% if alert.kind == 'refused' %}The key may have been removed, blocked or replaced. {% endif %}Lewis is reading new articles until it works again. <a href="/settings#voice">Details</a></p>
+  </div>
+  {% endif %}{% endif %}
   <main>{% block main %}{% endblock %}</main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/static/app.js?v=1"></script>
