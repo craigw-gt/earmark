@@ -26,11 +26,20 @@
   };
 
   // ----- playback -----
+  // Your place is kept on the server, so another device carries on from it.
+  // Share-link visitors aren't signed in, so their place stays in their browser.
+  const FINISHED = 10; // seconds from the end that count as "listened to"
   const posKey = `pos:${data.id}`;
-  const saved = Number(store(posKey) || 0);
+  const saved = data.public ? Number(store(posKey) || 0) : Number(data.position || 0);
+  let resumed = false;
   const onMeta = () => {
     document.getElementById('total').textContent = fmt(audio.duration);
-    if (saved > 5 && saved < audio.duration - 5) audio.currentTime = saved;
+    if (!resumed && saved > 5 && saved < audio.duration - FINISHED) {
+      audio.currentTime = saved;
+      seek.value = saved; cur.textContent = fmt(saved);
+      if (!data.public) toast(`Carrying on from ${fmt(saved)}`);
+    }
+    resumed = true;
   };
   // Metadata may already be loaded (cached) before this script runs
   if (audio.readyState >= 1) onMeta(); else audio.addEventListener('loadedmetadata', onMeta, { once: true });
@@ -51,8 +60,22 @@
   seek.addEventListener('input', () => { dragging = true; cur.textContent = fmt(seek.value); });
   seek.addEventListener('change', () => { audio.currentTime = Number(seek.value); dragging = false; });
 
+  // Saved every 10 seconds of listening, and on pause, jump, finish and close.
+  // Nothing is saved until you've pressed play, so opening a page never moves your place.
+  let played = false, lastSave = -1;
+  audio.addEventListener('play', () => { played = true; });
+  function savePosition(at = audio.currentTime, beacon = false) {
+    if (!played || !resumed || !Number.isFinite(at)) return;
+    if (Math.abs(at - lastSave) < 1) return;
+    lastSave = at;
+    if (data.public) { store(posKey, at >= audio.duration - FINISHED ? '0' : at.toFixed(1)); return; }
+    const url = `/a/${data.id}/position`, body = JSON.stringify({ at });
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(url, body);
+    else fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  }
+
   // ----- highlight the sentence being read -----
-  let active = null, lastSave = 0, lastUserScroll = 0;
+  let active = null, lastUserScroll = 0;
   addEventListener('touchmove', () => { lastUserScroll = Date.now(); }, { passive: true });
   addEventListener('wheel', () => { lastUserScroll = Date.now(); }, { passive: true });
 
@@ -77,9 +100,14 @@
         s.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
     }
-    if (Math.abs(t - lastSave) > 5) { lastSave = t; store(posKey, t.toFixed(1)); }
+    if (!audio.paused && Math.abs(t - lastSave) >= 10) savePosition();
   });
-  audio.addEventListener('ended', () => store(posKey, '0'));
+  audio.addEventListener('pause', () => savePosition());
+  audio.addEventListener('seeked', () => { if (played) savePosition(); });
+  audio.addEventListener('ended', () => savePosition(audio.duration));
+  // Closing the page or switching apps: a beacon still arrives after the page has gone
+  addEventListener('pagehide', () => savePosition(undefined, true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(undefined, true); });
 
   // Tap a sentence to jump to it
   document.getElementById('transcript').addEventListener('click', (e) => {

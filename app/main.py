@@ -279,6 +279,22 @@ def article_audio(request: Request, article_id: str):
     return _audio(article_or_404(article_id))
 
 
+@app.post("/a/{article_id}/position")
+async def save_position(request: Request, article_id: str):
+    """Where you stopped listening, so any device can carry on from there.
+    The player also sends this as a beacon when the page closes, so the body
+    may arrive as plain text rather than JSON."""
+    require_login(request)
+    a = article_or_404(article_id)
+    try:
+        at = float(json.loads(await request.body()).get("at"))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(400, "Bad position")
+    at = round(max(0.0, min(at, float(a["duration"] or 0))), 1)
+    db.update(article_id, position=at, position_at=time.time())
+    return {"position": at}
+
+
 @app.post("/a/{article_id}/favourite")
 def toggle_favourite(request: Request, article_id: str):
     require_login(request)

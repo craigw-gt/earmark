@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS articles (
     word_count  INTEGER,
     share_token TEXT UNIQUE,
     helper_token TEXT,         -- set while a helper computer is voicing it
-    helper_at   REAL           -- last time that helper reported progress
+    helper_at   REAL,          -- last time that helper reported progress
+    position    REAL,          -- seconds listened to, saved by the player (duration = finished)
+    position_at REAL           -- when that was saved
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -65,7 +67,7 @@ def init() -> None:
     with db() as c:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
-        for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL")):
+        for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 

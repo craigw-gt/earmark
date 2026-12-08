@@ -114,13 +114,13 @@
 <script type="application/json" id="data">{{ {
   "id": a.id, "title": a.title, "site": a.site, "url": a.url, "segments": a.segments,
   "paragraphs": a.paragraphs, "public": public, "prompt": discuss_prompt, "shareUrl": share_url,
-  "notes": notes
+  "notes": notes, "position": none if public else a.position
 } | tojson }}</script>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
-{% if a.status == 'ready' %}<script src="/static/article.js?v=3"></script>
+{% if a.status == 'ready' %}<script src="/static/article.js?v=4"></script>
 {% elif a.status in ['queued', 'processing'] %}
 <script>
   (async function poll() {

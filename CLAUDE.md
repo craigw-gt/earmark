@@ -20,7 +20,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 ## Layout
 
 - `app/config.py`: settings read from `.env`. See `.env.example`.
-- `app/db.py`: schema and queries. Tables are `articles`, `notes` (cascade on delete) and `settings`.
+- `app/db.py`: schema and queries. Tables are `articles`, `notes` (cascade on delete) and `settings`. New columns are added in `init()` for databases made before them.
 - `app/extract.py`: fetching, cleaning, sentence splitting, keywords and link finding (`find_urls` handles several links at once).
 - `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
 - `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes.
@@ -42,6 +42,7 @@ There are 13, switchable under Feed → Appearance. Deconstructivist (`app.css`)
 - A library with search (covering titles, text, keywords and notes), favourites and keyword filters.
 - An article page with a player, read-along highlighting and a timeline map with note pins.
 - Timestamped notes: tapping Note pauses playback, and saving resumes it.
+- Resume playback. The player saves your place on the server (every 10 seconds of listening, and on pause, jump, finish and closing the page), so another device carries on from it. Library cards show "N min left" or "Played". Opening a page doesn't move your place until you press play. Share-link visitors keep their place in their own browser.
 - Discuss with Claude (hands the text and notes over, never using the owner's account), Copy text, and share links for a single article.
 - A private podcast feed (RSS with a VTT transcript) for apps such as AntennaPod. Spotify can't take private feeds.
 - Login by passcode, with rate limiting.
@@ -68,6 +69,5 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 
 ## Backlog
 
-1. **Resume playback.** Remember where each recording was stopped and continue from there. Store the position on the server, not just in the browser, so it carries across devices. Show progress on library cards too.
-2. **Better voice on a free allowance.** Use Speechify's free API tier (500K characters a month, 333K on Simba 3.5; requests stop when it runs out, with no charges) and fall back to Kokoro after that. Choose the engine per article before voicing starts, so an article never mixes voices. Count each month's characters locally, and fall back to Kokoro if Speechify refuses a request. Voice one sentence per request so read-along timings still work. Label each card with the voice used, and add a setting to force Kokoro. First, check Speechify has a British voice the owner prefers to Lewis. Article text is sent to Speechify.
-3. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".
+1. **Better voice on a free allowance.** Use Speechify's free API tier (500K characters a month, 333K on Simba 3.5; requests stop when it runs out, with no charges) and fall back to Kokoro after that. Choose the engine per article before voicing starts, so an article never mixes voices. Count each month's characters locally, and fall back to Kokoro if Speechify refuses a request. Voice one sentence per request so read-along timings still work. Label each card with the voice used, and add a setting to force Kokoro. First, check Speechify has a British voice the owner prefers to Lewis. Article text is sent to Speechify.
+2. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".

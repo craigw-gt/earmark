@@ -3,7 +3,7 @@
     <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}{% if a.status == 'ready' and now() - a.added_at < 172800 %}<span class="new">New</span>{% endif %}</div>
     <div class="item-meta">
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}
-      {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span>
+      {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span>{% if a.position and a.duration %}{% if a.position >= a.duration - 10 %}<span class="heard">Played</span>{% elif a.position > 5 %}<span class="heard">{{ (a.duration - a.position)|duration }} left</span>{% endif %}{% endif %}
       {% elif a.status == 'failed' %}<span class="bad">Failed</span>
       {% else %}<span class="busy">{% if a.status == 'processing' %}{% if a.helper_token %}Voicing on {{ helper_name|replace('your ', '') }}{% else %}Making audio{% endif %} {{ (a.progress * 100)|round|int }}%{% else %}{% set n = ahead_of(a.id) %}Queued{% if n %} · {{ n }} ahead{% endif %}{% endif %}</span>{% endif %}
       <span>{{ a.added_at|date }}</span>
