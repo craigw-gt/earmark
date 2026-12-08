@@ -127,7 +127,7 @@ Then start it, and leave it running:
 .venv/bin/python scripts/helper.py
 ```
 
-It says "Connected" and then shows each article as it voices it. Press Ctrl+C to stop. The key only lets the helper take and return articles, not sign in, but keep it private anyway. To switch the helper off for good, delete the `HELPER_KEY` line on the server and restart.
+It says "Connected" and then shows each article as it voices it. Press Ctrl+C to stop. On a Mac, to have it start by itself whenever you log in, run `bash scripts/helper_login_item.sh` instead (and `bash scripts/helper_login_item.sh remove` to stop that). Its log is in `~/Library/Logs/earmark-helper.log`. The key only lets the helper take and return articles, not sign in, but keep it private anyway. To switch the helper off for good, delete the `HELPER_KEY` line on the server and restart.
 
 ---
 

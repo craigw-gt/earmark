@@ -28,7 +28,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
 - `app/static/`: one stylesheet per theme, plus `app.js`, `article.js` (player, read-along, notes, timeline map, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
 - `deploy/`: `setup.sh` (one-time install), `update.sh` (git pull, reinstall, restart) and the systemd unit.
-- `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work) and `helper.py` (the helper, below). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
+- `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work) `helper.py` (the helper, below) and `helper_login_item.sh` (runs the helper at login on a Mac). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
 - `design/`: design.md files used to create the themes.
 
 ## Themes
