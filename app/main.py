@@ -562,6 +562,14 @@ def set_theme(request: Request, theme: str = Form(...)):
     return RedirectResponse("/settings", status_code=303)
 
 
+# ---------- lab: throwaway prototypes (see app/lab.py) ----------
+
+from . import lab  # noqa: E402
+
+lab.register(app, templates, require_login)
+templates.env.globals["lab_experiments"] = lab.EXPERIMENTS
+
+
 # ---------- public share pages (one article, read-only) ----------
 
 def _shared(token: str) -> dict:

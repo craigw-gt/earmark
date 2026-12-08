@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Voice notes (lab) · {{ app_name }}{% endblock %}
+{% block bodyclass %}reading lab{% endblock %}
+
+{% block main %}
+<link rel="stylesheet" href="/static/lab/voice.css?v=1">
+<article class="doc lab-voice">
+  <header class="doc-head">
+    <p class="kicker">Lab · Prototype</p>
+    <h1>Hands-free voice notes</h1>
+    <p class="byline">Turn the mic on, press play, then say "Earmark", pause, and speak your note. Say "cancel" to discard it.</p>
+  </header>
+
+  {% if not a %}
+  <div class="card"><p>There are no finished articles to try this with yet.</p></div>
+  {% else %}
+  <form class="card lab-pick" method="get" action="/lab/voice">
+    <label for="labArticle">Article</label>
+    <div class="copyrow">
+      <select id="labArticle" name="a" onchange="this.form.submit()">
+        {% for x in articles %}<option value="{{ x.id }}" {% if x.id == a.id %}selected{% endif %}>{{ x.title or x.url }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+
+  <div class="card lab-state" aria-live="polite">
+    <p><span class="lab-badge" id="labState" data-state="off">Mic off</span></p>
+    <p class="lab-hearing"><span class="muted">Hearing:</span> <span id="labHearing">…</span></p>
+    <p class="hint" id="labSupport" hidden>This browser doesn't support speech recognition. Try Chrome on Android or desktop.</p>
+  </div>
+
+  <details class="card lab-settings">
+    <summary>Settings</summary>
+    <label for="labSilence">Save after <output id="labSilenceOut">2.0</output> seconds of silence</label>
+    <input type="range" id="labSilence" min="1" max="5" step="0.5" value="2">
+    <label for="labStrict">Wake word strictness</label>
+    <select id="labStrict">
+      <option value="strict">Strict: "Earmark" on its own, then a longer pause</option>
+      <option value="normal" selected>Normal: "Earmark" or "ear mark", then a short pause</option>
+      <option value="loose">Loose: close sound-alikes too, shorter pause</option>
+    </select>
+    <label class="follow"><input type="checkbox" id="labInterim"> Log partial results too (noisy)</label>
+  </details>
+
+  <section class="card lab-notes">
+    <h2>Scratch notes <span class="muted" id="labNoteCount">0</span></h2>
+    <p class="hint">Kept in this browser only. Nothing is saved to the article.</p>
+    <ol id="labNotes"></ol>
+    <button class="btn ghost small" type="button" id="labClearNotes">Clear notes</button>
+  </section>
+
+  <section class="card lab-log">
+    <h2>Log</h2>
+    <ol id="labLog" reversed></ol>
+    <button class="btn ghost small" type="button" id="labClearLog">Clear log</button>
+  </section>
+
+  <div class="transcript" id="transcript">
+    <p class="intro"><span class="s">{{ intro }}</span></p>
+    {% for para in a.paragraphs %}{% set pi = loop.index0 %}
+    <p>{% for s in para %}<span class="s" data-p="{{ pi }}" data-s="{{ loop.index0 }}">{{ s }}</span> {% endfor %}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+</article>
+
+{% if a %}
+<div class="player" id="player">
+  <audio id="audio" src="/a/{{ a.id }}/audio.mp3" preload="metadata"></audio>
+  <input type="range" id="seek" min="0" max="{{ a.duration }}" step="0.1" value="0" aria-label="Position">
+  <div class="times"><span id="cur">0:00</span><span id="total"></span></div>
+  <div class="player-row">
+    <button type="button" id="micBtn" class="note-btn" aria-pressed="false">Mic off</button>
+    <div class="controls">
+      <button type="button" id="back" aria-label="Back 15 seconds">−15</button>
+      <button type="button" id="play" class="play" aria-label="Play">▶</button>
+      <button type="button" id="fwd" aria-label="Forward 30 seconds">+30</button>
+    </div>
+    <span class="spacer"></span>
+  </div>
+</div>
+<script type="application/json" id="data">{{ {"id": a.id, "segments": a.segments} | tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if a %}<script src="/static/lab/voice.js?v=1"></script>{% endif %}{% endblock %}

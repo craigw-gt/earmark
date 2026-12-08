@@ -59,6 +59,16 @@
   </form>
 </section>
 
+<section class="card prose" id="lab">
+  <h2>Lab</h2>
+  <p>Experiments and rough prototypes. They may change, break or disappear.</p>
+  <ul class="lab-list">
+    {% for href, name, about in lab_experiments %}
+    <li><a href="{{ href }}">{{ name }}</a><br><span class="hint">{{ about }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+
 <section class="card prose">
   <h2>About</h2>
   <form method="post" action="/logout"><button class="btn ghost" type="submit">Log out on this device</button></form>

@@ -1,0 +1,26 @@
+/* Lab: hands-free voice notes prototype. Uses the colour names both themes share. */
+.lab-voice .card { margin-bottom: 16px; }
+.lab-pick select, .lab-settings select { width: 100%; font: inherit; padding: 10px; background: var(--card); color: var(--ink); border: 2px solid var(--line); }
+.lab-pick .copyrow { display: block; }
+.lab-settings summary { cursor: pointer; font-weight: 700; }
+.lab-settings label { display: block; margin: 14px 0 6px; }
+.lab-settings input[type=range] { width: 100%; accent-color: var(--ink); }
+.lab-state p { margin: 0 0 8px; }
+.lab-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 2px solid var(--line); font-weight: 700; }
+.lab-badge::before { content: ""; width: 10px; height: 10px; border-radius: 50% !important; background: var(--muted); }
+.lab-badge:not([data-state="off"])::before { background: #1a9e4b; animation: lab-pulse 1.1s ease-in-out infinite; }
+.lab-badge[data-state="dictating"]::before, .lab-badge[data-state="prompt"]::before { background: #d62a1a; }
+@keyframes lab-pulse { 50% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .lab-badge::before { animation: none !important; } }
+.lab-hearing { font-style: italic; min-height: 1.4em; }
+.lab-notes ol { padding-left: 0; list-style: none; margin: 8px 0 12px; }
+.lab-notes li { padding: 8px 0; border-top: 1px solid var(--line); }
+.lab-notes .at { font-family: monospace; font-weight: 700; }
+.lab-log ol { list-style: none; padding: 0; margin: 8px 0 12px; max-height: 320px; overflow: auto; font: 12px/1.45 ui-monospace, Menlo, monospace; }
+.lab-log li { padding: 3px 0; border-top: 1px solid var(--line); }
+.lab-log .t { color: var(--muted); }
+.lab-log .k { display: inline-block; min-width: 62px; font-weight: 700; text-transform: uppercase; }
+.lab-log [data-kind="wake"] .k, .lab-log [data-kind="decision"] .k { color: #1a7f3c; }
+.lab-log [data-kind="error"] .k { color: #c4140a; }
+.lab-log [data-kind="ignored"] .x, .lab-log [data-kind="partial"] .x { color: var(--muted); }
+#micBtn.on { outline: 3px solid #1a9e4b; outline-offset: 2px; }
