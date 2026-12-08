@@ -23,12 +23,12 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/db.py`: schema and queries. Tables are `articles`, `notes` (cascade on delete) and `settings`.
 - `app/extract.py`: fetching, cleaning, sentence splitting, keywords and link finding (`find_urls` handles several links at once).
 - `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
-- `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it.
+- `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes.
 - `app/main.py`: all routes and the `THEMES` registry, which maps each theme id to its label, stylesheet and browser bar colour.
 - `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
 - `app/static/`: one stylesheet per theme, plus `app.js`, `article.js` (player, read-along, notes, timeline map, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
 - `deploy/`: `setup.sh` (one-time install), `update.sh` (git pull, reinstall, restart) and the systemd unit.
-- `scripts/`: model download and icon generation.
+- `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work) and `helper.py` (the helper, below). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
 - `design/`: design.md files used to create the themes.
 
 ## Themes
@@ -45,6 +45,7 @@ There are 13, switchable under Feed → Appearance. Deconstructivist (`app.css`)
 - Discuss with Claude (hands the text and notes over, never using the owner's account), Copy text, and share links for a single article.
 - A private podcast feed (RSS with a VTT transcript) for apps such as AntennaPod. Spotify can't take private feeds.
 - Login by passcode, with rate limiting.
+- **Voicing helper.** The owner's own computer can voice articles for the server, several times faster. `scripts/helper.py` runs there and talks to `/helper/*` routes with a `HELPER_KEY` bearer token (those routes return 404 when no key is set). It claims an article, extracts and voices it locally, reports progress, then uploads the MP3, text and timings. Each claim carries its own token, so a late upload after the server has taken an article back is refused. Article pages show "Voicing on {HELPER_NAME}".
 
 ## Running locally
 
@@ -55,7 +56,9 @@ cp .env.example .env   # set PASSCODE and SECRET_KEY
 uvicorn app.main:app --reload
 ```
 
-Voicing is slow on a laptop without the models. To work on the UI, seed a few articles into the database directly rather than waiting for renders.
+To work on the UI, run `.venv/bin/python -m scripts.seed_demo` to add sample articles instead of waiting for renders. The app reads settings from the environment, so load `.env` first (`set -a; . ./.env; set +a`), and quote values with spaces. In the Claude app, the preview can't read files in Documents, so start uvicorn from a shell and let `.claude/launch.json` attach to port 8000.
+
+To test the helper locally, set `HELPER_KEY` in `.env` and point `.env.helper` at `http://localhost:8000` with the same key. `FFMPEG` can point at the bundled ffmpeg from `imageio_ffmpeg.get_ffmpeg_exe()` if ffmpeg isn't installed.
 
 ## Deployment
 

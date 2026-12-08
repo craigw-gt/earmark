@@ -26,6 +26,12 @@ VOICES_FILE = MODEL_DIR / "voices-v1.0.bin"
 VOICE = _env("VOICE", "bm_lewis")
 VOICE_LANG = _env("VOICE_LANG", "en-gb")
 MP3_BITRATE = _env("MP3_BITRATE", "64k")  # mono speech; 64k is plenty
+FFMPEG = _env("FFMPEG", "ffmpeg")  # path to ffmpeg, if it isn't on the PATH
+
+# Optional: a key that lets a computer of yours voice articles for this server
+# (see scripts/helper.py). Leave it empty and the server voices everything itself.
+HELPER_KEY = _env("HELPER_KEY")
+HELPER_NAME = _env("HELPER_NAME", "your computer")  # shown as "Voicing on your computer"
 
 # Days a login lasts on a device
 SESSION_DAYS = int(_env("SESSION_DAYS", "90"))

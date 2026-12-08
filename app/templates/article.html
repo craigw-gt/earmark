@@ -18,7 +18,7 @@
 
   {% if a.status in ['queued', 'processing'] %}
   <div class="card working" id="working">
-    <p><strong id="workLabel">{% if a.status == 'queued' %}{% set n = ahead_of(a.id) %}Waiting in the queue{% if n %} ({{ n }} ahead){% endif %}{% else %}Making the audio{% endif %}</strong></p>
+    <p><strong id="workLabel">{% if a.status == 'queued' %}{% set n = ahead_of(a.id) %}Waiting in the queue{% if n %} ({{ n }} ahead){% endif %}{% elif a.helper_token %}Voicing on {{ helper_name }}{% else %}Making the audio{% endif %}</strong></p>
     <div class="bar"><span id="workBar" style="width: {{ (a.progress * 100)|round }}%"></span></div>
     <p class="hint">You can leave this page or lock your phone. It carries on without you and appears in your library and podcast feed when it's done.</p>
   </div>
@@ -128,7 +128,7 @@
       const r = await fetch('/a/{{ a.id }}/status', { headers: { accept: 'application/json' } });
       const s = await r.json();
       if (s.status === 'ready' || s.status === 'failed') return location.reload();
-      document.getElementById('workLabel').textContent = s.status === 'queued' ? 'Waiting in the queue' + (s.ahead ? ` (${s.ahead} ahead)` : '') : 'Making the audio';
+      document.getElementById('workLabel').textContent = s.status === 'queued' ? 'Waiting in the queue' + (s.ahead ? ` (${s.ahead} ahead)` : '') : s.where === 'helper' ? {{ ('Voicing on ' ~ helper_name)|tojson }} : 'Making the audio';
       document.getElementById('workBar').style.width = Math.round(s.progress * 100) + '%';
       if (s.title && document.querySelector('.doc-head h1').textContent.startsWith('Fetching')) location.reload();
     } catch {}

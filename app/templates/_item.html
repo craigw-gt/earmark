@@ -5,7 +5,7 @@
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}
       {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span>
       {% elif a.status == 'failed' %}<span class="bad">Failed</span>
-      {% else %}<span class="busy">{% if a.status == 'processing' %}Making audio {{ (a.progress * 100)|round|int }}%{% else %}{% set n = ahead_of(a.id) %}Queued{% if n %} · {{ n }} ahead{% endif %}{% endif %}</span>{% endif %}
+      {% else %}<span class="busy">{% if a.status == 'processing' %}{% if a.helper_token %}Voicing on {{ helper_name|replace('your ', '') }}{% else %}Making audio{% endif %} {{ (a.progress * 100)|round|int }}%{% else %}{% set n = ahead_of(a.id) %}Queued{% if n %} · {{ n }} ahead{% endif %}{% endif %}</span>{% endif %}
       <span>{{ a.added_at|date }}</span>
       {% if a.note_count %}<span><span class="g">✎ </span>{{ a.note_count }} note{{ '' if a.note_count == 1 else 's' }}</span>{% endif %}
     </div>

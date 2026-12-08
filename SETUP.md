@@ -93,6 +93,42 @@ From now on, tap **Share** on any article in any app and pick **Earmark**. You c
 
 Treat the feed address like a password, because anyone who has it can listen to your library.
 
+## 9. Voice on your own computer (optional)
+
+A laptop or desktop voices articles several times faster than the server. On an Apple silicon Mac, a 10-minute article takes about 1 to 2 minutes instead of 8. While your computer is on and the helper is running, it takes waiting articles from the server, voices them and sends them back. When it's off or asleep, the server carries on by itself, and anything your computer was halfway through is picked up by the server after 3 minutes.
+
+**On the server**, add a helper key. Connect as in step 5, then run:
+
+```
+echo "HELPER_KEY=$(openssl rand -hex 32)" | sudo tee -a /opt/earmark/.env
+echo 'HELPER_NAME="your Mac"' | sudo tee -a /opt/earmark/.env
+sudo systemctl restart earmark
+```
+
+The first line prints the key. Copy it. `HELPER_NAME` is what article pages show while it's working ("Voicing on your Mac").
+
+**On your computer**, in a copy of the code (`git clone` your repository), with [uv](https://docs.astral.sh/uv/) installed:
+
+```
+uv venv --python 3.13 && uv pip install -r requirements.txt -r requirements-helper.txt
+bash scripts/download_models.sh
+```
+
+Create a file called `.env.helper` in the same folder, using your own address and the key you copied:
+
+```
+EARMARK_SERVER=https://yourname.duckdns.org
+HELPER_KEY=the-key-you-copied
+```
+
+Then start it, and leave it running:
+
+```
+.venv/bin/python scripts/helper.py
+```
+
+It says "Connected" and then shows each article as it voices it. Press Ctrl+C to stop. The key only lets the helper take and return articles, not sign in, but keep it private anyway. To switch the helper off for good, delete the `HELPER_KEY` line on the server and restart.
+
 ---
 
 ## Looking after it

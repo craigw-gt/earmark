@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS articles (
     favourite   INTEGER NOT NULL DEFAULT 0,
     duration    REAL,
     word_count  INTEGER,
-    share_token TEXT UNIQUE
+    share_token TEXT UNIQUE,
+    helper_token TEXT,         -- set while a helper computer is voicing it
+    helper_at   REAL           -- last time that helper reported progress
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -62,6 +64,10 @@ def db():
 def init() -> None:
     with db() as c:
         c.executescript(SCHEMA)
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
+        for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL")):
+            if name not in cols:  # databases made before the helper existed
+                c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
 
 def setting(key: str, make_default=None) -> str:
@@ -168,7 +174,18 @@ def all_keywords() -> list[tuple[str, int]]:
 def pending_ids() -> list[str]:
     with db() as c:
         rows = c.execute(
-            "SELECT id FROM articles WHERE status IN ('queued','processing') ORDER BY added_at"
+            "SELECT id FROM articles WHERE status IN ('queued','processing') AND helper_token IS NULL"
+            " ORDER BY added_at"
+        ).fetchall()
+        return [r["id"] for r in rows]
+
+
+def stale_helper_ids(cutoff: float) -> list[str]:
+    """Articles a helper took but hasn't reported on since cutoff."""
+    with db() as c:
+        rows = c.execute(
+            "SELECT id FROM articles WHERE helper_token IS NOT NULL AND (helper_at IS NULL OR helper_at < ?)",
+            (cutoff,),
         ).fetchall()
         return [r["id"] for r in rows]
 

@@ -1,0 +1,2 @@
+# Extra packages for scripts/helper.py (voicing on your own computer). The server doesn't need these.
+imageio-ffmpeg>=0.5

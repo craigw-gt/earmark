@@ -73,7 +73,7 @@ def render(article: dict, out_path: Path, on_progress=None) -> tuple[list[dict],
 
     ffmpeg = subprocess.Popen(
         [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            config.FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
             "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",
             "-codec:a", "libmp3lame", "-b:a", config.MP3_BITRATE, "-ac", "1",
             "-id3v2_version", "3",

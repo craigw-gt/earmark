@@ -1,5 +1,6 @@
 """Web app: routes for the library, article pages, sharing and the podcast feed."""
 import hmac
+import json
 import logging
 import secrets
 import time
@@ -10,7 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 from xml.sax.saxutils import escape
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -19,6 +20,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from . import config, db, extract, tts, worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("earmark")
 HERE = Path(__file__).resolve().parent
 
 @asynccontextmanager
@@ -66,6 +68,7 @@ templates.env.globals["app_name"] = config.APP_NAME
 templates.env.globals["now"] = time.time
 templates.env.globals["counts"] = db.counts
 templates.env.globals["ahead_of"] = worker.ahead_of
+templates.env.globals["helper_name"] = config.HELPER_NAME
 
 THEMES = {  # id: (label, stylesheet, browser bar colour)
     "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
@@ -267,7 +270,7 @@ def article_status(request: Request, article_id: str):
     require_login(request)
     a = article_or_404(article_id)
     return {"status": a["status"], "progress": a["progress"], "error": a["error"], "title": a["title"],
-            "ahead": worker.ahead_of(a["id"])}
+            "ahead": worker.ahead_of(a["id"]), "where": "helper" if a["helper_token"] else "server"}
 
 
 @app.get("/a/{article_id}/audio.mp3")
@@ -366,7 +369,138 @@ def delete(request: Request, article_id: str):
     article_or_404(article_id)
     (config.AUDIO_DIR / f"{article_id}.mp3").unlink(missing_ok=True)
     db.delete(article_id)
+    worker.helper_finished(article_id)
     return RedirectResponse("/library", status_code=303)
+
+
+# ---------- helper computer (scripts/helper.py) ----------
+# A computer of yours can voice articles faster than a small server. It signs
+# in with HELPER_KEY, takes waiting articles, and sends back finished audio.
+# With no HELPER_KEY set, these addresses don't exist.
+
+MAX_UPLOAD = 200 * 1024 * 1024  # about 50 hours of 64k speech
+
+
+def require_helper(request: Request) -> None:
+    given = request.headers.get("authorization", "")
+    if not config.HELPER_KEY or not hmac.compare_digest(given.encode(), f"Bearer {config.HELPER_KEY}".encode()):
+        raise HTTPException(404, "Not found")
+    worker.helper_seen()
+
+
+def _helper_article(article_id: str, token: str) -> dict:
+    a = db.get(article_id)
+    if not a:
+        worker.helper_finished(article_id)
+        raise HTTPException(410, "Deleted")
+    if not a["helper_token"] or not hmac.compare_digest(a["helper_token"].encode(), str(token).encode()):
+        raise HTTPException(409, "The server has taken this one back")
+    return a
+
+
+def _text(v, limit: int) -> str | None:
+    return str(v).strip()[:limit] or None if v is not None else None
+
+
+def _clean_info(d: dict) -> dict:
+    """Check the article details a helper sends, keeping only what we expect."""
+    try:
+        paragraphs = [[str(s)[:5000] for s in p][:500] for p in d["paragraphs"]][:2000]
+        out = {
+            "title": _text(d.get("title"), 500) or "Untitled",
+            "author": _text(d.get("author"), 200),
+            "site": _text(d.get("site"), 200),
+            "published": _text(d.get("published"), 40),
+            "paragraphs": paragraphs,
+            "word_count": int(d.get("word_count") or 0),
+            "keywords": [str(k).strip().lower()[:40] for k in d.get("keywords", [])][:20],
+        }
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "Bad article details")
+    return out
+
+
+def _clean_segments(segs) -> list[dict]:
+    try:
+        return [{"start": float(x["start"]), "end": float(x["end"]), "p": int(x["p"]), "s": int(x["s"])}
+                for x in segs][:50000]
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "Bad timings")
+
+
+@app.post("/helper/claim")
+def helper_claim(request: Request):
+    require_helper(request)
+    return {"job": worker.helper_claim()}
+
+
+@app.post("/helper/{article_id}/progress")
+async def helper_progress(request: Request, article_id: str):
+    require_helper(request)
+    body = await request.json()
+    _helper_article(article_id, body.get("token", ""))
+    fields = {"helper_at": time.time()}
+    try:
+        fields["progress"] = round(max(0.0, min(float(body.get("progress", 0)), 1.0)), 3)
+    except (TypeError, ValueError):
+        pass
+    if isinstance(body.get("info"), dict):
+        fields.update(_clean_info(body["info"]))
+    db.update(article_id, **fields)
+    return {"ok": True}
+
+
+@app.post("/helper/{article_id}/done")
+def helper_done(request: Request, article_id: str, token: str = Form(...), meta: str = Form(...),
+                audio: UploadFile = File(...)):
+    require_helper(request)
+    _helper_article(article_id, token)
+    try:
+        m = json.loads(meta)
+        duration = float(m["duration"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(400, "Bad details")
+    info = _clean_info(m)
+    segments = _clean_segments(m.get("segments", []))
+    head = audio.file.read(3)
+    if not (head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0)):
+        raise HTTPException(400, "That isn't an MP3")
+    tmp = config.AUDIO_DIR / f"{article_id}.upload.mp3"
+    size = len(head)
+    try:
+        with open(tmp, "wb") as out:
+            out.write(head)
+            while chunk := audio.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD:
+                    raise HTTPException(413, "Audio too large")
+                out.write(chunk)
+        _helper_article(article_id, token)  # still ours, and not deleted meanwhile?
+        tmp.replace(config.AUDIO_DIR / f"{article_id}.mp3")
+    finally:
+        tmp.unlink(missing_ok=True)
+    db.update(article_id, **info, segments=segments, duration=round(duration, 3), status="ready", progress=1,
+              error=None, helper_token=None, helper_at=None)
+    worker.helper_finished(article_id)
+    log.info("helper finished %s (%.0fs audio)", article_id, duration)
+    return {"ok": True}
+
+
+@app.post("/helper/{article_id}/failed")
+async def helper_failed(request: Request, article_id: str):
+    """final: the article itself can't be read, so mark it failed.
+    Otherwise something went wrong on the helper, so the server tries instead."""
+    require_helper(request)
+    body = await request.json()
+    _helper_article(article_id, body.get("token", ""))
+    if body.get("final"):
+        db.update(article_id, status="failed", error=_text(body.get("error"), 300) or "Couldn't read that page.",
+                  helper_token=None, helper_at=None)
+        worker.helper_finished(article_id)
+    else:
+        log.info("helper couldn't voice %s (%s), voicing it here", article_id, _text(body.get("error"), 200))
+        worker.helper_release(article_id)
+    return {"ok": True}
 
 
 @app.get("/settings")
