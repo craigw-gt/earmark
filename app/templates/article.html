@@ -57,8 +57,6 @@
   </div>
   {% endif %}
 
-  <div class="index-map" id="indexMap" aria-hidden="true"></div>
-
   {% if not public %}
   <section class="notes" id="notes" {% if not notes %}hidden{% endif %}>
     <h2>Your notes <span class="muted" id="noteCount">{{ notes|length }}</span></h2>
@@ -120,7 +118,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if a.status == 'ready' %}<script src="/static/article.js?v=4"></script>
+{% if a.status == 'ready' %}<script src="/static/article.js?v=5"></script>
 {% elif a.status in ['queued', 'processing'] %}
 <script>
   (async function poll() {

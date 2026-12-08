@@ -264,9 +264,7 @@ body:not(.reading) .toast { bottom: 32px; }
 
 .object { display: none; }
 
-.new { display: none; }
 
-.announce, .counter, .index-map { display: none !important; }
 
 /* ---------- tag jiggle on rollover (mouse and trackpad only) ---------- */
 @keyframes tag-jiggle {

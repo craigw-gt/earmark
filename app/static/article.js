@@ -155,27 +155,6 @@
     window.open('https://claude.ai/new', '_blank', 'noopener');
   };
 
-  // ----- the "index map": one triangle per sentence (width = time, height =
-  // length), with a pin at every note. Only some themes show it. -----
-  const mapEl = document.getElementById('indexMap');
-  function renderMap(notes = []) {
-    if (!mapEl || !data.segments.length) return;
-    const total = data.segments[data.segments.length - 1].end || 1;
-    const maxLen = Math.max(...data.segments.map((s) => (s.p < 0 ? 40 : data.paragraphs[s.p][s.s].length)));
-    const tris = data.segments.map((s) => {
-      const len = s.p < 0 ? 40 : data.paragraphs[s.p][s.s].length;
-      const x0 = (s.start / total) * 1000, x1 = (s.end / total) * 1000;
-      const h = 12 + (len / maxLen) * 48;
-      return `<path d="M${x0.toFixed(1)} 60 L${((x0 + x1) / 2).toFixed(1)} ${(60 - h).toFixed(1)} L${x1.toFixed(1)} 60 Z"/>`;
-    }).join('');
-    const pins = notes.map((n) => `<button type="button" class="map-pin" style="left:${(n.at / total) * 100}%" data-at="${n.at}" aria-label="Note at ${fmt(n.at)}"></button>`).join('');
-    mapEl.innerHTML = `<svg viewBox="0 0 1000 60" preserveAspectRatio="none">${tris}</svg>${pins}`;
-  }
-  mapEl?.addEventListener('click', (e) => {
-    const pin = e.target.closest('.map-pin');
-    if (pin) { audio.currentTime = Number(pin.dataset.at); audio.play(); }
-  });
-  renderMap(data.notes || []);
 
   if (data.public) return;
 
@@ -211,7 +190,6 @@
       li.querySelector('.del').onclick = () => deleteNote(n);
       return li;
     }));
-    renderMap(data.notes);
     // Pins in the transcript, after the sentence each note was made on
     document.querySelectorAll('.transcript .pin').forEach((p) => p.remove());
     data.notes.forEach((n) => {

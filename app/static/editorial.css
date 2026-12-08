@@ -240,9 +240,7 @@ body:not(.reading) .toast { bottom: 32px; }
 }
 .item-title { overflow-wrap: anywhere; }
 
-.new { display: none; }
 
-.announce, .counter, .index-map { display: none !important; }
 
 /* ---------- tag jiggle on rollover (mouse and trackpad only) ---------- */
 @keyframes tag-jiggle {

@@ -237,11 +237,3 @@ def update_note(article_id: str, note_id: int, text: str) -> bool:
 def delete_note(article_id: str, note_id: int) -> bool:
     with db() as c:
         return c.execute("DELETE FROM notes WHERE id=? AND article_id=?", (note_id, article_id)).rowcount > 0
-
-
-def counts() -> dict:
-    with db() as c:
-        row = c.execute(
-            "SELECT SUM(status IN ('queued','processing')) AS pending, SUM(status='ready') AS ready FROM articles"
-        ).fetchone()
-    return {"pending": row["pending"] or 0, "ready": row["ready"] or 0}

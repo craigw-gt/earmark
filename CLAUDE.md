@@ -26,21 +26,21 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes.
 - `app/main.py`: all routes and the `THEMES` registry, which maps each theme id to its label, stylesheet and browser bar colour.
 - `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
-- `app/static/`: one stylesheet per theme, plus `app.js`, `article.js` (player, read-along, notes, timeline map, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
+- `app/static/`: one stylesheet per theme (`app.css`, `editorial.css`), plus `app.js`, `article.js` (player, read-along, notes, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
 - `deploy/`: `setup.sh` (one-time install), `update.sh` (git pull, reinstall, restart) and the systemd unit.
 - `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work) `helper.py` (the helper, below) and `helper_login_item.sh` (runs the helper at login on a Mac). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
 - `design/`: design.md files used to create the themes.
 
 ## Themes
 
-There are 13, switchable under Feed → Appearance. Deconstructivist (`app.css`) is the default. The others are Modular synth, Lambe-lambe, Editorial, Zine, Journal, Broadsheet, Index, Magazine, Specimen, Night shift, Drafting and Route plate. Every theme styles the same templates, so a template change has to be checked in all of them. Every theme also carries the tag rollover "jiggle", which runs on mouse or trackpad only and respects reduced motion.
+There are two, switchable under Feed → Appearance: Deconstructivist (`app.css`, the default) and Editorial (`editorial.css`). Both style the same templates, so a template change has to be checked in both. Both carry the tag rollover "jiggle", which runs on mouse or trackpad only and respects reduced motion. A saved theme that no longer exists falls back to Deconstructivist.
 
 ## Features in place
 
 - Paste one link or up to 25, one per line. They're queued and voiced in order, and each waiting article shows how many are ahead of it.
 - Android share-sheet adding.
 - A library with search (covering titles, text, keywords and notes), favourites and keyword filters.
-- An article page with a player, read-along highlighting and a timeline map with note pins.
+- An article page with a player, read-along highlighting and note pins in the text.
 - Timestamped notes: tapping Note pauses playback, and saving resumes it.
 - Resume playback. The player saves your place on the server (every 10 seconds of listening, and on pause, jump, finish and closing the page), so another device carries on from it. Library cards show "N min left" or "Played". Opening a page doesn't move your place until you press play. Share-link visitors keep their place in their own browser.
 - Discuss with Claude (hands the text and notes over, never using the owner's account), Copy text, and share links for a single article.

@@ -1,6 +1,6 @@
 <a class="item" href="/a/{{ a.id }}">
   <div class="item-main">
-    <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}{% if a.status == 'ready' and now() - a.added_at < 172800 %}<span class="new">New</span>{% endif %}</div>
+    <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}</div>
     <div class="item-meta">
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}
       {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span>{% if a.position and a.duration %}{% if a.position >= a.duration - 10 %}<span class="heard">Played</span>{% elif a.position > 5 %}<span class="heard">{{ (a.duration - a.position)|duration }} left</span>{% endif %}{% endif %}

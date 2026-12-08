@@ -66,24 +66,12 @@ def published_label(value) -> str:
 templates.env.filters["published"] = published_label
 templates.env.globals["app_name"] = config.APP_NAME
 templates.env.globals["now"] = time.time
-templates.env.globals["counts"] = db.counts
 templates.env.globals["ahead_of"] = worker.ahead_of
 templates.env.globals["helper_name"] = config.HELPER_NAME
 
 THEMES = {  # id: (label, stylesheet, browser bar colour)
     "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
-    "modular": ("Modular synth", "modular.css", "#1c130a"),
-    "lambe": ("Lambe-lambe", "lambe.css", "#151311"),
     "editorial": ("Editorial", "editorial.css", "#e5e5e5"),
-    "zine": ("Zine", "zine.css", "#ffffff"),
-    "journal": ("Journal", "journal.css", "#ffffff"),
-    "broadsheet": ("Broadsheet", "broadsheet.css", "#e2dedb"),
-    "index": ("Index", "index.css", "#000000"),
-    "magazine": ("Magazine", "magazine.css", "#ffcc00"),
-    "specimen": ("Specimen", "specimen.css", "#f2ede3"),
-    "nightshift": ("Night shift", "nightshift.css", "#10122b"),
-    "drafting": ("Drafting", "drafting.css", "#f4f6f1"),
-    "routeplate": ("Route plate", "routeplate.css", "#0e6a46"),
 }
 
 
