@@ -68,6 +68,7 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 
 ## Backlog
 
-1. **Resume playback.** Remember where each recording was stopped and continue from there. Store the position on the server, not just in the browser, so it carries across devices. Show progress on library cards too.
-2. **Automatic deploys.** A GitHub Action that runs `update.sh` over SSH on every push to `main`, so there's no manual server step.
-3. **Email newsletters (maybe).** Earmark would check a dedicated mailbox over IMAP, take only messages forwarded from the owner's address, clean the email HTML and voice it. For now, newsletters' "view in browser" links work.
+1. **Better voice on a free allowance.** Use Speechify's free API tier (500K characters a month, 333K on Simba 3.5; requests stop when it runs out, with no charges) and fall back to Kokoro after that. Choose the engine per article before voicing starts, so an article never mixes voices. Count each month's characters locally, and fall back to Kokoro if Speechify refuses a request. Voice one sentence per request so read-along timings still work. Label each card with the voice used, and add a setting to force Kokoro. First, check Speechify has a British voice the owner prefers to Lewis. Article text is sent to Speechify.
+2. **Resume playback.** Remember where each recording was stopped and continue from there. Store the position on the server, not just in the browser, so it carries across devices. Show progress on library cards too.
+3. **Automatic deploys.** A GitHub Action that runs `update.sh` over SSH on every push to `main`, so there's no manual server step.
+4. **Email newsletters (maybe).** Earmark would check a dedicated mailbox over IMAP, take only messages forwarded from the owner's address, clean the email HTML and voice it. For now, newsletters' "view in browser" links work.
