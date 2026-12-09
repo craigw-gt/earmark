@@ -100,6 +100,7 @@ def current_theme() -> dict:
 
 
 templates.env.globals["theme"] = current_theme
+templates.env.globals["autoplay_on"] = lambda: db.get_setting("autoplay", "on") != "off"
 
 
 def logged_in(request: Request) -> bool:
@@ -271,6 +272,37 @@ def article_page(request: Request, article_id: str):
             "notes": db.notes_for(article) if article["status"] == "ready" else [],
         },
     )
+
+
+FINISHED = 10  # seconds from the end that count as "listened to" (matches article.js)
+
+
+def finished(a: dict) -> bool:
+    return bool(a.get("position") and a.get("duration") and a["position"] >= a["duration"] - FINISHED)
+
+
+@app.get("/a/{article_id}/next")
+def next_article(request: Request, article_id: str, q: str = "", kw: str = "", fav: int = 0):
+    """For autoplay: the next article down the list this one was opened from
+    (the library with its search, tag or Favourites filter, or everything,
+    newest first), skipping ones already listened to or not voiced yet."""
+    require_login(request)
+    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), limit=1000)
+    if article_id not in [a["id"] for a in items]:
+        items = db.search(limit=1000)
+    ids = [a["id"] for a in items]
+    start = ids.index(article_id) + 1 if article_id in ids else 0
+    for a in items[start:]:
+        if a["status"] == "ready" and not finished(a):
+            return {"id": a["id"], "title": a["title"]}
+    return {"id": None}
+
+
+@app.post("/settings/autoplay")
+def set_autoplay(request: Request, autoplay: str = Form(...)):
+    require_login(request)
+    db.put_setting("autoplay", "off" if autoplay == "off" else "on")
+    return RedirectResponse("/settings#playback", status_code=303)
 
 
 @app.get("/a/{article_id}/status")

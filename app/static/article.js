@@ -1,5 +1,6 @@
 // Article page: player, synced transcript, and the action buttons.
 (() => {
+  const SELF = document.currentScript?.src;
   const data = JSON.parse(document.getElementById('data').textContent);
   const audio = document.getElementById('audio');
   const seek = document.getElementById('seek');
@@ -104,7 +105,44 @@
   });
   audio.addEventListener('pause', () => savePosition());
   audio.addEventListener('seeked', () => { if (played) savePosition(); });
-  audio.addEventListener('ended', () => savePosition(audio.duration));
+  audio.addEventListener('ended', () => { savePosition(audio.duration); playNext(); });
+
+  // ----- autoplay: carry on with the next article in the list -----
+  // The next page is swapped in here rather than opened, so it keeps playing
+  // with the phone locked (a page load there wouldn't be allowed to start sound).
+  let moving = false;
+  async function playNext() {
+    if (!data.autoplay || moving) return;
+    moving = true;
+    try {
+      let ctx = '';
+      try { ctx = sessionStorage.getItem('playlist') || ''; } catch {}
+      const next = await (await fetch(`/a/${data.id}/next?${ctx}`, { headers: { accept: 'application/json' } })).json();
+      if (!next.id) { toast("That's the end of this list"); return; }
+      const doc = new DOMParser().parseFromString(await (await fetch(`/a/${next.id}`)).text(), 'text/html');
+      const main = doc.querySelector('main');
+      if (!main?.querySelector('#data') || !SELF) { location.href = `/a/${next.id}`; return; }
+      document.querySelector('main').replaceWith(main);
+      document.title = doc.title;
+      history.pushState(null, '', `/a/${next.id}`);
+      scrollTo(0, 0);
+      window.earmarkAutoplay = true;
+      const s = document.createElement('script');
+      s.src = SELF;
+      document.body.appendChild(s);
+      toast(`Up next: ${next.title}`);
+    } catch {
+      moving = false;
+    }
+  }
+  addEventListener('popstate', () => location.reload());
+
+  // Arrived by autoplay: start straight away (from your saved place, if any)
+  if (window.earmarkAutoplay) {
+    window.earmarkAutoplay = false;
+    const go = () => audio.play().catch(() => toast('Tap play to carry on'));
+    if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
+  }
   // Closing the page or switching apps: a beacon still arrives after the page has gone
   addEventListener('pagehide', () => savePosition(undefined, true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(undefined, true); });
@@ -127,6 +165,7 @@
     ms.setActionHandler('seekbackward', () => { audio.currentTime -= 15; });
     ms.setActionHandler('seekforward', () => { audio.currentTime += 30; });
     try { ms.setActionHandler('seekto', (d) => { audio.currentTime = d.seekTime; }); } catch {}
+    try { ms.setActionHandler('nexttrack', data.autoplay ? () => { savePosition(); playNext(); } : null); } catch {}
   }
 
   // ----- actions -----

@@ -80,6 +80,15 @@
   {% endif %}
 </section>
 
+<section class="card prose" id="playback">
+  <h2>Playback</h2>
+  <p>When an article finishes, carry straight on to the next one in the list you opened it from: the newest first, or your search, tag or Favourites. Articles you've already heard, and ones still being voiced, are skipped. It keeps going with your phone locked.</p>
+  <form method="post" action="/settings/autoplay" class="theme-pick">
+    <button class="btn {% if autoplay_on() %}primary{% endif %}" name="autoplay" value="on" type="submit" aria-pressed="{{ 'true' if autoplay_on() else 'false' }}">Autoplay on</button>
+    <button class="btn {% if not autoplay_on() %}primary{% endif %}" name="autoplay" value="off" type="submit" aria-pressed="{{ 'false' if autoplay_on() else 'true' }}">Autoplay off</button>
+  </form>
+</section>
+
 <section class="card prose">
   <h2>Appearance</h2>
   <form method="post" action="/settings/theme" class="theme-pick">

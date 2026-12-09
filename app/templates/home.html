@@ -72,6 +72,7 @@
       box.value = box.value.trim() ? box.value.trim() + '\n' + t : t; }
     catch { toast('Clipboard blocked. Long-press the box and paste.'); }
   });
+  try { sessionStorage.setItem('playlist', ''); } catch {}
   if (location.search.includes('added=')) history.replaceState(null, '', '/');
   if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);
 </script>
