@@ -129,15 +129,22 @@ def _too_generic(phrase: str, title_words: set[str]) -> bool:
     return not any(zipf_frequency(w, "en") < 4.9 or w in title_words for w in words if zipf_frequency(w, "en") < 5.5)
 
 
+APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'"})
+# Bits of words left over when contractions ("don't", "we've") are split up
+FRAGMENTS = re.compile(r"(^|\s)('|n't|'s|'re|'ve|'ll|'d|'m|s|t|ve|ll|re)(\s|$)")
+
+
 def suggest_keywords(title: str, paragraphs: list[list[str]], limit: int = 6) -> list[str]:
-    body = " ".join(" ".join(p) for p in paragraphs)
+    # Curly apostrophes become straight ones, so "don’t" stays one word
+    title = title.translate(APOSTROPHES)
+    body = " ".join(" ".join(p) for p in paragraphs).translate(APOSTROPHES)
     text = f"{title}. {title}. {body}"  # weight the title
     title_words = {w.strip(".,:;!?'\"").lower() for w in title.split()}
     extractor = yake.KeywordExtractor(lan="en", n=2, dedupLim=0.7, top=limit * 5)
     picked: list[str] = []
     for phrase, _score in extractor.extract_keywords(text):
         k = phrase.lower().strip()
-        if len(k) < 3 or k.isdigit() or _too_generic(k, title_words):
+        if len(k) < 3 or k.isdigit() or FRAGMENTS.search(k) or k.startswith("'") or _too_generic(k, title_words):
             continue
         if any(k in p or p in k for p in picked):
             continue

@@ -83,7 +83,7 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 6. **Pin tags.** Pin a keyword (tag) so it always shows among the first in the library's tag list, ahead of the rest (which stay sorted by how many articles use them). Pins are kept on the server, so every device sees them. Pin and unpin from the tag list under Feed (item 5), and perhaps by a long press on the library.
 7. **Tag list on two lines, with "show all".** On the library page, the tag list wraps onto at most two lines instead of scrolling sideways, with a chevron button to expand it and show every tag (and collapse it again). Pinned tags (item 6) come first. Check both themes and a phone-width screen.
 8. **Better tags.** Tags are picked automatically by YAKE plus a word-frequency filter (`suggest_keywords` in `app/extract.py`), and too many are meaningless. Real examples from the live library: "n't" (twice), "twelve years", "opens", "leaving google", "billions", "fiscal year", "cohen". Good ones: "prototype", "problem definition", "openai", "nvidia", "anthropic". Rules to apply:
-   - Never word fragments. "n't" comes from curly apostrophes (’) not being treated like straight ones: a plain bug, quick to fix on its own.
+   - Never word fragments. (Done: "n't" came from curly apostrophes, which are now treated like straight ones, and contraction fragments are rejected.)
    - No numbers, amounts or time spans ("twelve years", "billions", "fiscal year", "2030").
    - No verbs or verb-led phrases ("opens"). Cut a phrase down to the named thing in it: "leaving google" becomes "google".
    - Prefer named companies, products and technologies (OpenAI, NVIDIA, Google) and topic nouns or phrases (prototype, problem definition, design skills).
