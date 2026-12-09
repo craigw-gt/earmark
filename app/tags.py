@@ -330,7 +330,8 @@ def summarise(article_id: str) -> list[list[int]] | None:
     cands = [(i, p, s, t) for i, (p, s, t) in enumerate(sents)
              if 60 <= len(t) <= 260 and 9 <= len(t.split()) <= 45
              and re.match(r"^[\"\u201c\u2018']?[A-Z0-9]", t) and t[-1] in '.!"\u201d\u2019)'
-             and sum(ch.isalpha() for ch in t) > len(t) * 0.6][:220]
+             and sum(ch.isalpha() for ch in t) > len(t) * 0.6
+             and not re.match(r"^(\S+\s+){0,3}\S+:\s", t)][:220]      # "Best applied to: ..." is a label
     if cands:
         with _lock:
             nlp = _spacy()
