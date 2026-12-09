@@ -12,8 +12,14 @@
 </form>
 
 {% if keywords and not kw %}
-<div class="chips scroll">
-  {% for k, n in keywords %}<a class="chip" href="/library?kw={{ k|urlencode }}{% if fav %}&fav=1{% endif %}">{{ k }} <small>{{ n }}</small></a>{% endfor %}
+<div class="tagfold">
+  <div class="chips fold" id="tagList">
+    {% for k, n, pinned in keywords %}<a class="chip{% if pinned %} pinned{% endif %}" href="/library?kw={{ k|urlencode }}{% if fav %}&fav=1{% endif %}">{% if pinned %}<svg class="pin-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 1.4 14.6 5.4 13.2 6.1 10.9 8.4 10.6 11.6 9.4 12.8 6.6 10 2.8 13.8 2.2 13.8 2.2 13.2 6 9.4 3.2 6.6 4.4 5.4 7.6 5.1 9.9 2.8Z"/></svg><span class="sr">Pinned: </span>{% endif %}{{ k }} <small>{{ n }}</small></a>{% endfor %}
+  </div>
+  <button type="button" class="chev" id="tagMore" aria-controls="tagList" aria-expanded="false" hidden>
+    <span class="chev-label">All {{ keywords|length }} tags</span>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
+  </button>
 </div>
 {% endif %}
 
@@ -25,6 +31,37 @@
 {% endblock %}
 {% block scripts %}
 {% if draggable %}<script src="/static/reorder.js?v=2"></script>{% endif %}
+<script>
+  // Tag list: at most two lines, with a chevron to show the rest
+  (() => {
+    const list = document.getElementById('tagList'), more = document.getElementById('tagMore');
+    if (!list || !more) return;
+    const label = more.querySelector('.chev-label'), total = label.textContent;
+    const twoLines = () => {
+      const chips = [...list.children];
+      const tops = [...new Set(chips.map((c) => c.offsetTop))].sort((a, b) => a - b);
+      if (tops.length <= 2) return null;
+      return tops[2] - list.firstElementChild.offsetTop; // height up to the third line
+    };
+    const fit = () => {
+      if (more.getAttribute('aria-expanded') === 'true') { list.style.maxHeight = list.scrollHeight + 'px'; return; }
+      list.style.maxHeight = 'none';
+      const h = twoLines();
+      more.hidden = h === null;
+      list.style.maxHeight = h === null ? 'none' : (h - 2) + 'px';
+    };
+    more.addEventListener('click', () => {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      label.textContent = open ? 'Fewer tags' : total;
+      list.classList.toggle('open', open);
+      if (open) list.style.maxHeight = list.scrollHeight + 'px'; else fit();
+    });
+    fit();
+    addEventListener('resize', fit);
+    document.fonts?.ready.then(fit);
+  })();
+</script>
 <script>try { sessionStorage.setItem('playlist', new URLSearchParams(location.search).toString()); } catch {}</script>
 <script>if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);</script>
 {% endblock %}

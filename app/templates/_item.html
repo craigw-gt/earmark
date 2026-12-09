@@ -3,7 +3,7 @@
     <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}</div>
     <div class="item-meta">
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}
-      {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span><span class="voice">AI voice: {{ voice_label(a.voice) }}</span>{% if a.position and a.duration %}{% if a.position >= a.duration - 10 %}<span class="heard">Played</span>{% elif a.position > 5 %}<span class="heard">{{ (a.duration - a.position)|duration }} left</span>{% endif %}{% endif %}
+      {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span><span class="voice">AI voice: {{ voice_label(a.voice) }}</span>{% if a.position and a.duration %}{% if a.position >= a.duration - 10 %}<span class="listened done"><span aria-hidden="true">✓ </span>Listened</span>{% elif a.position > 5 %}{% set pct = [[(a.position / a.duration * 100)|round|int, 1]|max, 99]|min %}<span class="listened part">{{ pct }}% listened</span>{% endif %}{% endif %}
       {% elif a.status == 'failed' %}<span class="bad">Failed</span>
       {% else %}{% set eng = engine_of(a) %}{% if eng %}<span class="engine"><span class="dot" aria-hidden="true"></span>{{ eng }}</span>{% endif %}<span class="busy">{% if a.status == 'processing' %}{% if a.helper_token %}Voicing on {{ helper_name|replace('your ', '') }}{% else %}Making audio{% endif %} {{ (a.progress * 100)|round|int }}%{% else %}{% set n = ahead_of(a.id) %}Queued{% if n %} · {{ n }} ahead{% endif %}{% endif %}</span>{% endif %}
       <span>{{ a.added_at|date }}</span>
@@ -11,5 +11,6 @@
     </div>
     {% if a.keywords %}<div class="chips small">{% for k in a.keywords[:4] %}<span class="chip">{{ k }}</span>{% endfor %}</div>{% endif %}
   </div>
+  {% if a.status == 'ready' and a.position and a.duration and 5 < a.position < a.duration - 10 %}<span class="progress" aria-hidden="true" style="--p: {{ (a.position / a.duration * 100)|round(1) }}%"></span>{% endif %}
   {% if draggable %}<span class="grip" role="button" tabindex="0" aria-label="Move {{ a.title or 'article' }}: drag, or use the up and down arrow keys"><svg viewBox="0 0 12 18" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></span>{% endif %}
 </a>

@@ -100,6 +100,25 @@ def current_theme() -> dict:
 
 
 templates.env.globals["theme"] = current_theme
+def pinned_tags() -> list[str]:
+    """Tags pinned to the front of the library's tag list, in the order pinned."""
+    try:
+        return [str(t) for t in json.loads(db.get_setting("tag_pins", "[]"))]
+    except ValueError:
+        return []
+
+
+def tags_in_order() -> list[tuple[str, int, bool]]:
+    """Every tag with its article count and whether it's pinned: pinned first,
+    in the order they were pinned, then the rest by how many articles use them."""
+    pins = [p.lower() for p in pinned_tags()]
+    found = db.all_keywords()
+    pinned = sorted((kv for kv in found if kv[0].lower() in pins), key=lambda kv: pins.index(kv[0].lower()))
+    rest = [kv for kv in found if kv[0].lower() not in pins]
+    return [(k, n, True) for k, n in pinned] + [(k, n, False) for k, n in rest]
+
+
+templates.env.globals["tags_in_order"] = tags_in_order
 templates.env.globals["autoplay_on"] = lambda: db.get_setting("autoplay", "on") != "off"
 
 
@@ -255,7 +274,7 @@ def library(request: Request, q: str = "", kw: str = "", fav: int = 0):
     items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), ordered=True)
     return templates.TemplateResponse(
         request, "library.html",
-        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": db.all_keywords()[:30],
+        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": tags_in_order(),
          "draggable": not (q.strip() or kw or fav) and len(items) > 1},
     )
 
@@ -307,6 +326,38 @@ def next_article(request: Request, article_id: str, q: str = "", kw: str = "", f
         if a["status"] == "ready" and not finished(a):
             return {"id": a["id"], "title": a["title"]}
     return {"id": None}
+
+
+@app.post("/tags/pin")
+def pin_tag(request: Request, name: str = Form(...)):
+    """Pin a tag to the front of the library's tag list, or unpin it."""
+    require_login(request)
+    pins = pinned_tags()
+    if name.lower() in [p.lower() for p in pins]:
+        pins = [p for p in pins if p.lower() != name.lower()]
+    else:
+        pins.append(name)
+    db.put_setting("tag_pins", json.dumps(pins))
+    return RedirectResponse("/settings#tags", status_code=303)
+
+
+@app.post("/tags/remove")
+def remove_tag(request: Request, name: str = Form(...)):
+    """Take a tag off every article. Each article remembers it was removed,
+    so automatic tagging never puts it back."""
+    require_login(request)
+    gone = name.lower()
+    count = 0
+    for a in db.search(limit=100000):
+        if gone not in [k.lower() for k in a["keywords"]]:
+            continue
+        removed = {t.lower(): t for t in json.loads(a.get("tags_removed") or "[]")}
+        removed[gone] = name
+        db.update(a["id"], keywords=[k for k in a["keywords"] if k.lower() != gone],
+                  tags_removed=json.dumps(list(removed.values())))
+        count += 1
+    db.put_setting("tag_pins", json.dumps([p for p in pinned_tags() if p.lower() != gone]))
+    return RedirectResponse(f"/settings?untagged={quote(name)}&from={count}#tags", status_code=303)
 
 
 @app.post("/settings/autoplay")
@@ -593,7 +644,8 @@ def settings_page(request: Request):
          "full": speechify.allowance_full(), "month": datetime.now().strftime("%B"),
          "checked": float(db.get_setting("speechify_checked") or 0) or None,
          "checked_now": request.query_params.get("checked"),
-         "topics": tags.topics(), "applied": request.query_params.get("applied")},
+         "topics": tags.topics(), "applied": request.query_params.get("applied"),
+         "untagged": request.query_params.get("untagged"), "untagged_from": request.query_params.get("from")},
     )
 
 

@@ -340,3 +340,33 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .sortable .item.dropping { z-index: 3; transition: translate .24s cubic-bezier(.2,.8,.2,1), transform .24s ease, box-shadow .24s ease, background-color .24s; }
 .sortable.no-anim .item { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .sortable .item { transition: none !important; } }
+
+/* ---------- Listening progress on cards ---------- */
+.item-meta .listened { font-weight: 800; }
+.item-meta .listened.done { background: var(--text); color: var(--surface); padding: 0 6px; transform: rotate(-1deg); }
+.item-meta .listened.part { color: var(--accent); }
+.item .progress { position: absolute; left: 0; bottom: 0; height: 6px; width: 100%; background: var(--surface-strong); pointer-events: none; }
+.item .progress::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--accent); }
+
+/* ---------- Tags: pinned, two lines with "show all", and the Feed list ---------- */
+.pin-ico { width: 11px; height: 11px; fill: currentColor; margin-right: 5px; flex: none; }
+.chip.pinned { background: var(--text); color: var(--surface); border-color: var(--text); }
+.chip.pinned small { color: var(--surface); opacity: .75; }
+.tagfold { margin: 0 0 var(--sm); }
+.chips.fold { padding: 4px 2px; overflow: hidden; transition: max-height .3s cubic-bezier(.2,.8,.2,1); }
+.chev { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 auto; padding: 6px 2px; border: 0; background: none; cursor: pointer;
+  font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--text); }
+.chev svg { width: 14px; height: 14px; transition: transform .25s ease; }
+.chev[aria-expanded="true"] svg { transform: rotate(180deg); }
+.chev[hidden] { display: none; }
+.tag-admin { list-style: none; padding: 0; margin: var(--md) 0 0; }
+.prose .tag-admin li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 8px 0; border-top: 2px solid var(--surface-strong); }
+.tag-name { font-weight: 800; flex: 1 1 auto; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+.tag-count { color: var(--text-muted); font-size: 13px; }
+.tag-admin form { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .chips.fold, .chev svg { transition: none; } }
+.prose .tag-admin li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.tag-info { min-width: 0; } .tag-info .tag-count { display: block; }
+.tag-info .tag-name { display: block; overflow-wrap: break-word; }
+.tag-info .pin-ico { display: inline-block; vertical-align: -1px; }
+.tag-admin .btn.small { min-height: 34px; padding: 6px 10px; font-size: 12px; }

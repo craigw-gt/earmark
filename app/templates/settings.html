@@ -49,6 +49,35 @@
   <p class="hint">A new or reworded topic is checked against your older articles once, and you choose which ones get it. After that, new articles are checked automatically.</p>
 </section>
 
+{% set all_tags = tags_in_order() %}
+<section class="card prose" id="tags">
+  <h2>Tags in your library</h2>
+  <p>Every tag on your articles, with how many use it. Pinned tags come first in the library's tag list.</p>
+  {% if untagged %}<p class="status good" role="status"><strong>Removed “{{ untagged }}”</strong> from {{ untagged_from }} article{{ '' if untagged_from == '1' else 's' }}. It won't be added back to them automatically.</p>{% endif %}
+  {% if all_tags %}
+  <ul class="tag-admin">
+    {% for k, n, pinned in all_tags %}
+    <li{% if pinned %} class="pinned"{% endif %}>
+      <div class="tag-info">
+        <span class="tag-name">{% if pinned %}<svg class="pin-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 1.4 14.6 5.4 13.2 6.1 10.9 8.4 10.6 11.6 9.4 12.8 6.6 10 2.8 13.8 2.2 13.8 2.2 13.2 6 9.4 3.2 6.6 4.4 5.4 7.6 5.1 9.9 2.8Z"/></svg>{% endif %}{{ k }}</span>
+        <span class="tag-count">{{ n }} article{{ '' if n == 1 else 's' }}</span>
+      </div>
+      <form method="post" action="/tags/pin">
+        <input type="hidden" name="name" value="{{ k }}">
+        <button class="btn small{% if pinned %} primary{% endif %}" type="submit" aria-pressed="{{ 'true' if pinned else 'false' }}" aria-label="{{ 'Unpin' if pinned else 'Pin' }} {{ k }}">{{ 'Pinned' if pinned else 'Pin' }}</button>
+      </form>
+      <form method="post" action="/tags/remove" onsubmit="return confirm({{ ('Remove “' ~ k ~ '” from ' ~ n ~ ' article' ~ ('' if n == 1 else 's') ~ '? This can\'t be undone, and it won\'t be added back to them automatically.')|tojson|forceescape }})">
+        <input type="hidden" name="name" value="{{ k }}">
+        <button class="btn ghost small" type="submit" aria-label="Remove {{ k }} from all articles">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">No tags yet. They appear as articles are added.</p>
+  {% endif %}
+</section>
+
 <section class="card prose" id="voice">
   <h2>Voices</h2>
   {% if not speechify_on %}

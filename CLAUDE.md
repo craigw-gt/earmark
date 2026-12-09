@@ -56,6 +56,9 @@ Tags match regardless of capitals and keep their usual form (OpenAI, NVIDIA). `t
 - Paste one link or up to 25, one per line. They're queued and voiced in order, and each waiting article shows how many are ahead of it.
 - Android share-sheet adding.
 - A library with search (covering titles, text, keywords and notes), favourites and keyword filters.
+- **Listening progress on cards.** Finished articles (a saved place within 10 seconds of the end) show a "✓ Listened" badge; part-heard ones show "N% listened" and a thin progress bar along the card's bottom edge.
+- **Library tag list.** Wraps onto at most two lines, with a chevron button ("All N tags" / "Fewer tags") that expands and collapses it. Pinned tags come first, marked with a pin, then the rest by how many articles use them (`tags_in_order` in `main.py`).
+- **Tags in your library** (Feed, `id="tags"`). Every tag with its article count, a Pin button (setting `tag_pins`, a JSON list in pin order) and Remove, which asks first, then takes the tag off every article and records it in each one's `tags_removed`, so automatic tagging never puts it back.
 - An article page with a player, read-along highlighting and note pins in the text.
 - Timestamped notes: tapping Note pauses playback, and saving resumes it.
 - Resume playback. The player saves your place on the server (every 10 seconds of listening, and on pause, jump, finish and closing the page), so another device carries on from it. Library cards show "N min left" or "Played". Opening a page doesn't move your place until you press play. Share-link visitors keep their place in their own browser.
@@ -90,7 +93,3 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 ## Backlog
 
 1. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".
-2. **Listening progress on cards.** Mark each card clearly when the article has been listened to completely, and show a percentage complete for partial listens (for example "40% listened"). Cards today show "Played" or "N min left" in small text; this replaces that with something easier to spot at a glance, checked in both themes.
-3. **Remove tags from the Feed page.** Add a section under Feed listing every keyword (tag) with how many articles use it, with a way to remove a tag from all articles at once. Ask before removing, since it can't be undone.
-4. **Pin tags.** Pin a keyword (tag) so it always shows among the first in the library's tag list, ahead of the rest (which stay sorted by how many articles use them). Pins are kept on the server, so every device sees them. Pin and unpin from the tag list under Feed (item 3), and perhaps by a long press on the library.
-5. **Tag list on two lines, with "show all".** On the library page, the tag list wraps onto at most two lines instead of scrolling sideways, with a chevron button to expand it and show every tag (and collapse it again). Pinned tags (item 4) come first. Check both themes and a phone-width screen.
