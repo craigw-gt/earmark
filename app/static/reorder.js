@@ -1,9 +1,14 @@
 // Library: drag cards by their grip to set your own order (kept on the server).
 // Only the grip starts a drag, so swiping elsewhere on a card still scrolls.
+// While dragging, the card follows your finger and the others glide aside to
+// make room; on release it eases into its gap, and only then is the list
+// reordered. Cards move with the CSS `translate` property, which adds to each
+// card's own tilt rather than replacing it.
 (() => {
   const list = document.querySelector('.list.sortable');
   if (!list) return;
   const cards = () => [...list.querySelectorAll('.item[data-id]')];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   async function save() {
     try {
@@ -15,56 +20,80 @@
     } catch { toast("Couldn't save the new order. Check your connection."); }
   }
 
-  let drag = null; // { card, grip, y, moved }
-  let scroller = 0;
+  let drag = null;
+  let frame = 0;
 
-  // Move the card past any neighbour whose middle the finger has crossed
-  function place(y) {
-    const { card } = drag;
-    for (;;) {
-      const prev = card.previousElementSibling, next = card.nextElementSibling;
-      if (prev?.matches('.item') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { list.insertBefore(card, prev); drag.moved = true; continue; }
-      if (next?.matches('.item') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) { list.insertBefore(next, card); drag.moved = true; continue; }
-      break;
-    }
+  // Where the dragged card would land, and how far each other card moves aside
+  function layout() {
+    const { all, from, tops, heights, gap, dy } = drag;
+    const centre = tops[from] + heights[from] / 2 + dy;
+    let to = 0;
+    all.forEach((c, j) => { if (j !== from && tops[j] + heights[j] / 2 < centre) to++; });
+    const room = heights[from] + gap;
+    all.forEach((c, j) => {
+      if (j === from) return;
+      const shift = from < j && j <= to ? -room : to <= j && j < from ? room : 0;
+      c.style.translate = shift ? `0 ${shift}px` : '';
+    });
+    drag.to = to;
   }
 
-  // Near the top or bottom of the screen, scroll so cards can travel further
-  function edgeScroll() {
+  function follow() {
     if (!drag) return;
-    const zone = 70, speed = 12;
-    if (drag.y < zone) scrollBy(0, -speed);
-    else if (drag.y > innerHeight - zone) scrollBy(0, speed);
-    place(drag.y);
-    scroller = requestAnimationFrame(edgeScroll);
+    // Near the top or bottom of the screen, scroll so the card can travel further
+    const zone = 80, edge = drag.y < zone ? drag.y - zone : drag.y > innerHeight - zone ? drag.y - (innerHeight - zone) : 0;
+    if (edge) scrollBy(0, Math.max(-14, Math.min(14, edge / 4)));
+    drag.dy = drag.y - drag.startY + (scrollY - drag.startScroll);
+    drag.card.style.translate = `0 ${drag.dy}px`;
+    layout();
+    frame = requestAnimationFrame(follow);
   }
 
   list.addEventListener('pointerdown', (e) => {
     const grip = e.target.closest('.grip');
-    if (!grip || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!grip || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    const card = grip.closest('.item');
-    drag = { card, grip, y: e.clientY, moved: false };
-    grip.setPointerCapture(e.pointerId);
-    card.classList.add('dragging');
+    const all = cards(), card = grip.closest('.item');
+    drag = {
+      all, card, from: all.indexOf(card), to: all.indexOf(card),
+      tops: all.map((c) => c.offsetTop), heights: all.map((c) => c.offsetHeight),
+      gap: parseFloat(getComputedStyle(list).rowGap) || 0,
+      y: e.clientY, startY: e.clientY, startScroll: scrollY, dy: 0,
+    };
+    try { grip.setPointerCapture(e.pointerId); } catch {}
     list.classList.add('is-dragging');
-    scroller = requestAnimationFrame(edgeScroll);
+    card.classList.add('dragging');
+    frame = requestAnimationFrame(follow);
   });
-  list.addEventListener('pointermove', (e) => {
+  list.addEventListener('pointermove', (e) => { if (drag) drag.y = e.clientY; });
+
+  function drop() {
     if (!drag) return;
-    drag.y = e.clientY;
-    place(e.clientY);
-  });
-  const end = () => {
-    if (!drag) return;
-    cancelAnimationFrame(scroller);
-    drag.card.classList.remove('dragging');
-    list.classList.remove('is-dragging');
-    if (drag.moved) save();
+    cancelAnimationFrame(frame);
+    const d = drag;
     drag = null;
-  };
-  list.addEventListener('pointerup', end);
-  list.addEventListener('pointercancel', end);
+    const { all, card, from, to, tops, heights } = d;
+    // The gap the other cards opened up
+    const landing = to > from ? tops[to] + heights[to] - heights[from] : tops[to];
+    card.classList.add('dropping');
+    card.classList.remove('dragging'); // the lift settles as it lands
+    card.style.translate = `0 ${landing - tops[from]}px`;
+    const settle = () => {
+      if (!card.classList.contains('dropping')) return;
+      // Reorder for real, with every card back at rest and no animation
+      list.classList.add('no-anim');
+      all.forEach((c) => { c.style.translate = ''; });
+      card.classList.remove('dropping', 'dragging');
+      if (to !== from) list.insertBefore(card, to > from ? all[to].nextElementSibling : all[to]);
+      void list.offsetHeight;
+      list.classList.remove('no-anim', 'is-dragging');
+      if (to !== from) save();
+    };
+    if (calm.matches) settle();
+    else { card.addEventListener('transitionend', settle, { once: true }); setTimeout(settle, 400); }
+  }
+  list.addEventListener('pointerup', drop);
+  list.addEventListener('pointercancel', drop);
 
   // The grip sits inside the card's link: never open the article from it
   list.addEventListener('click', (e) => { if (e.target.closest('.grip')) e.preventDefault(); });
@@ -73,7 +102,7 @@
   // Keyboard: arrow keys move the focused card up or down
   list.addEventListener('keydown', (e) => {
     const grip = e.target.closest('.grip');
-    if (!grip || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    if (!grip || drag || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
     const card = grip.closest('.item');
     const other = e.key === 'ArrowUp' ? card.previousElementSibling : card.nextElementSibling;

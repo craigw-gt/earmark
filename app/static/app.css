@@ -334,3 +334,9 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .grip:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; }
 .list.is-dragging, .list.is-dragging * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 .item.dragging { z-index: 2; box-shadow: 9px 9px 0 var(--primary); transform: rotate(-1.4deg) scale(1.02); }
+
+.sortable .item { transition: translate .26s cubic-bezier(.2,.8,.2,1), transform .18s ease, box-shadow .18s ease, background-color .15s; }
+.sortable .item.dragging { transition: transform .18s ease, box-shadow .18s ease, background-color .15s; z-index: 3; }
+.sortable .item.dropping { z-index: 3; transition: translate .24s cubic-bezier(.2,.8,.2,1), transform .24s ease, box-shadow .24s ease, background-color .24s; }
+.sortable.no-anim .item { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .sortable .item { transition: none !important; } }

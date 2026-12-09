@@ -24,7 +24,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-{% if draggable %}<script src="/static/reorder.js?v=1"></script>{% endif %}
+{% if draggable %}<script src="/static/reorder.js?v=2"></script>{% endif %}
 <script>try { sessionStorage.setItem('playlist', new URLSearchParams(location.search).toString()); } catch {}</script>
 <script>if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);</script>
 {% endblock %}
