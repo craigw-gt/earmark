@@ -352,3 +352,12 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .tag-admin .btn.small { min-height: 34px; padding: 6px 10px; font-size: 12px; }
 .tag-info .tag-count { color: inherit; opacity: .7; }
 .tag-admin .btn.primary { background: var(--color-mint-chip); color: #000; border-color: var(--color-mint-chip); }
+
+/* ---------- Article: "In brief" summary ---------- */
+.summary { margin: 24px 0; padding: 24px; background: var(--color-mint-chip); color: #000; border-radius: var(--r-card); }
+.summary h2 { font: 400 12px var(--font-mono); text-transform: uppercase; margin: 0 0 12px; }
+.summary p { margin: 0; font: 500 19px/1.45 var(--font-sans); }
+.summary .sum-s { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(0,0,0,.25); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.summary .sum-s:hover { text-decoration-color: #000; }
+.summary .sum-s:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+.summary .summary-note { margin-top: 12px; font: 400 12px var(--font-mono); color: var(--color-slate); }

@@ -61,6 +61,15 @@
   </div>
   {% endif %}
 
+  {% set brief = [] %}{% for p, s in (a.summary or []) %}{% if p < a.paragraphs|length and s < a.paragraphs[p]|length %}{% set _ = brief.append((p, s, a.paragraphs[p][s])) %}{% endif %}{% endfor %}
+  {% if brief %}
+  <aside class="summary" aria-labelledby="summaryHead">
+    <h2 id="summaryHead">In brief</h2>
+    <p>{% for p, s, text in brief %}<button type="button" class="sum-s" data-p="{{ p }}" data-s="{{ s }}" aria-label="Play from: {{ text }}">{{ text }}</button>{{ ' ' if not loop.last }}{% endfor %}</p>
+    <p class="summary-note">Key sentences from the article. Tap one to listen from there.</p>
+  </aside>
+  {% endif %}
+
   {% if not public %}
   <section class="notes" id="notes" {% if not notes %}hidden{% endif %}>
     <h2>Your notes <span class="muted" id="noteCount">{{ notes|length }}</span></h2>
@@ -118,7 +127,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if a.status == 'ready' %}<script src="/static/article.js?v=6"></script>
+{% if a.status == 'ready' %}<script src="/static/article.js?v=7"></script>
 {% elif a.status in ['queued', 'processing'] %}
 <script>
   (async function poll() {

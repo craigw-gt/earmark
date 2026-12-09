@@ -147,6 +147,16 @@
   addEventListener('pagehide', () => savePosition(undefined, true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(undefined, true); });
 
+  // Tap a summary sentence to hear it in place
+  document.querySelector('.summary')?.addEventListener('click', (e) => {
+    const b = e.target.closest('.sum-s');
+    const el = b && document.querySelector(`.transcript .s[data-p="${b.dataset.p}"][data-s="${b.dataset.s}"]`);
+    if (!el?.dataset.start) return;
+    audio.currentTime = Number(el.dataset.start);
+    if (audio.paused) audio.play();
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
   // Tap a sentence to jump to it
   document.getElementById('transcript').addEventListener('click', (e) => {
     const el = e.target.closest('.s');

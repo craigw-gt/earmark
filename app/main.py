@@ -29,6 +29,7 @@ async def lifespan(_app):
         raise RuntimeError("Set PASSCODE in the .env file before starting.")
     db.init()
     worker.start()
+    tags.summarise_missing()
     yield
 
 

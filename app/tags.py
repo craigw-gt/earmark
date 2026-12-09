@@ -304,6 +304,81 @@ def tag_article(article_id: str) -> list[str] | None:
     return merged
 
 
+# ---------- summary ----------
+# The summary is made of the article's own sentences: the ones closest in
+# meaning to the article as a whole, with a nudge towards the opening (where
+# writers usually say what a piece is about), and none that repeat each other.
+# It's free and offline; writing new sentences would need a paid model.
+
+LEADS_BACK = re.compile(r"^(this|that|these|those|it|its|he|she|they|them|his|her|their|but|and|so|or|also|then|yet|however|still|here|there)\b", re.I)
+SUMMARY_CHARS = 460
+
+
+def _complete(doc) -> bool:
+    """A whole sentence that stands on its own: a subject and a main verb."""
+    root = [t for t in doc if t.dep_ == "ROOT"]
+    return (bool(root) and root[0].pos_ in ("VERB", "AUX")
+            and any(t.dep_ in ("nsubj", "nsubjpass", "expl") for t in doc))
+
+
+def summarise(article_id: str) -> list[list[int]] | None:
+    article = db.get(article_id)
+    if not article or not article["paragraphs"]:
+        return None
+    sents = [(p, s, t.strip()) for p, para in enumerate(article["paragraphs"]) for s, t in enumerate(para)]
+    total = len(sents)
+    cands = [(i, p, s, t) for i, (p, s, t) in enumerate(sents)
+             if 60 <= len(t) <= 260 and 9 <= len(t.split()) <= 45
+             and re.match(r"^[\"\u201c\u2018']?[A-Z0-9]", t) and t[-1] in '.!"\u201d\u2019)'
+             and sum(ch.isalpha() for ch in t) > len(t) * 0.6][:220]
+    if cands:
+        with _lock:
+            nlp = _spacy()
+            docs = list(nlp.pipe([t for _, _, _, t in cands]))
+        cands = [c for c, d in zip(cands, docs) if _complete(d)]
+    if not cands:
+        db.update(article_id, summary="[]")
+        return []
+    with _lock:
+        emb = _embed([t.translate(APOSTROPHE) for _, _, _, t in cands])
+        title = _embed([QUERY + (article.get("title") or "")])[0]
+    centre = emb.mean(axis=0)
+    centre /= np.linalg.norm(centre) or 1
+    score = 0.6 * (emb @ centre) + 0.4 * (emb @ title)
+    for k, (i, _, _, t) in enumerate(cands):
+        score[k] += 0.05 * (1 - i / max(total, 1))      # the opening sets the scene
+        if LEADS_BACK.match(t):
+            score[k] -= 0.05                              # leans on a sentence we won't show
+    want = 1 if total < 12 else 2 if total < 40 else 3
+    chosen: list[int] = []
+    used = 0
+    while len(chosen) < want:
+        best, best_k = -9.0, None
+        for k in range(len(cands)):
+            if k in chosen:
+                continue
+            overlap = max((float(emb[k] @ emb[j]) for j in chosen), default=0.0)
+            value = score[k] - 0.6 * max(0.0, overlap - 0.5)
+            if value > best:
+                best, best_k = value, k
+        if best_k is None or (chosen and used + len(cands[best_k][3]) > SUMMARY_CHARS):
+            break
+        chosen.append(best_k)
+        used += len(cands[best_k][3])
+    picked = sorted([[cands[k][1], cands[k][2]] for k in chosen])
+    db.update(article_id, summary=json.dumps(picked))
+    log.info("summary for %s: %s", article_id, [article["paragraphs"][p][s][:60] for p, s in picked])
+    return picked
+
+
+def summarise_missing() -> None:
+    """Queue every voiced article that has no summary yet (articles from before summaries)."""
+    with db.db() as c:
+        ids = [r[0] for r in c.execute("SELECT id FROM articles WHERE status='ready' AND summary IS NULL ORDER BY added_at DESC")]
+    for i in ids:
+        _later(("summary", i))
+
+
 # ---------- background tagging ----------
 
 _queue: "queue.Queue[str]" = queue.Queue()
@@ -312,18 +387,26 @@ _started = threading.Event()
 
 def _run() -> None:
     while True:
-        article_id = _queue.get()
+        job = _queue.get()
+        kind, article_id = job if isinstance(job, tuple) else ("tag", job)
         try:
-            tag_article(article_id)
+            if kind == "tag":
+                tag_article(article_id)
+            summarise(article_id)
         except Exception:
-            log.exception("tagging %s failed", article_id)
+            log.exception("%s for %s failed", kind, article_id)
 
 
-def tag_later(article_id: str) -> None:
+def _later(job) -> None:
     if not _started.is_set():
         _started.set()
         threading.Thread(target=_run, name="earmark-tags", daemon=True).start()
-    _queue.put(article_id)
+    _queue.put(job)
+
+
+def tag_later(article_id: str) -> None:
+    """Tag and summarise an article in the background."""
+    _later(("tag", article_id))
 
 
 # ---------- applying a topic to older articles ----------

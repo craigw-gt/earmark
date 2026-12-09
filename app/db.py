@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS articles (
     tags_auto   TEXT,          -- JSON: the tags last picked automatically (the rest were added by hand)
     tags_removed TEXT,         -- JSON: tags the owner removed or turned down, never re-added
     voice_pref  TEXT,          -- 'lewis' when the owner asked for Lewis when adding it
-    sort_key    REAL           -- the owner's dragged order (higher is nearer the top); NULL means added_at
+    sort_key    REAL,          -- the owner's dragged order (higher is nearer the top); NULL means added_at
+    summary     TEXT           -- JSON [[paragraph, sentence], ...]: the article's own sentences that sum it up
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -74,7 +75,7 @@ def init() -> None:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
         for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
-                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT"), ("sort_key", "REAL")):
+                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT"), ("sort_key", "REAL"), ("summary", "TEXT")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -119,6 +120,7 @@ def to_dict(row: sqlite3.Row | None) -> dict | None:
     d["keywords"] = json.loads(d.get("keywords") or "[]")
     d["paragraphs"] = json.loads(d["paragraphs"]) if d.get("paragraphs") else []
     d["segments"] = json.loads(d["segments"]) if d.get("segments") else []
+    d["summary"] = json.loads(d["summary"]) if d.get("summary") else None
     return d
 
 
