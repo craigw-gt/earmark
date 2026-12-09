@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS articles (
     vectors     BLOB,          -- the text as embedding vectors (float16), for matching tag topics
     tags_auto   TEXT,          -- JSON: the tags last picked automatically (the rest were added by hand)
     tags_removed TEXT,         -- JSON: tags the owner removed or turned down, never re-added
-    voice_pref  TEXT           -- 'lewis' when the owner asked for Lewis when adding it
+    voice_pref  TEXT,          -- 'lewis' when the owner asked for Lewis when adding it
+    sort_key    REAL           -- the owner's dragged order (higher is nearer the top); NULL means added_at
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -73,7 +74,7 @@ def init() -> None:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
         for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
-                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT")):
+                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT"), ("sort_key", "REAL")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -162,7 +163,9 @@ def delete(article_id: str) -> None:
         c.execute("DELETE FROM articles WHERE id=?", (article_id,))
 
 
-def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int = 200) -> list[dict]:
+def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int = 200,
+           ordered: bool = False) -> list[dict]:
+    """Articles, newest first, or in the owner's dragged order when ordered is set."""
     sql = ("SELECT *, (SELECT COUNT(*) FROM notes n WHERE n.article_id = articles.id) AS note_count"
            " FROM articles WHERE 1=1")
     args: list = []
@@ -176,10 +179,25 @@ def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int 
         args.append(f'%"{keyword}"%')
     if favourites:
         sql += " AND favourite=1"
-    sql += " ORDER BY added_at DESC LIMIT ?"
+    sql += " ORDER BY COALESCE(sort_key, added_at) DESC, added_at DESC LIMIT ?" if ordered else " ORDER BY added_at DESC LIMIT ?"
     args.append(limit)
     with db() as c:
         return [to_dict(r) for r in c.execute(sql, args).fetchall()]
+
+
+def set_order(ids: list[str]) -> None:
+    """Save the owner's order for these articles, top first. The keys stay at or
+    below the highest one they already had, so articles added later (whose key
+    is the time they were added) still arrive at the top."""
+    if not ids:
+        return
+    with db() as c:
+        marks = ",".join("?" * len(ids))
+        top = c.execute(f"SELECT MAX(COALESCE(sort_key, added_at)) FROM articles WHERE id IN ({marks})", ids).fetchone()[0]
+        if top is None:
+            return
+        c.executemany("UPDATE articles SET sort_key=? WHERE id=?",
+                      [(top - i * 0.001, article_id) for i, article_id in enumerate(ids)])
 
 
 def all_keywords() -> list[tuple[str, int]]:

@@ -252,11 +252,22 @@ def share_target(request: Request, url: str = "", text: str = "", title: str = "
 @app.get("/library")
 def library(request: Request, q: str = "", kw: str = "", fav: int = 0):
     require_login(request)
-    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav))
+    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), ordered=True)
     return templates.TemplateResponse(
         request, "library.html",
-        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": db.all_keywords()[:30]},
+        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": db.all_keywords()[:30],
+         "draggable": not (q.strip() or kw or fav) and len(items) > 1},
     )
+
+
+@app.post("/library/order")
+async def library_order(request: Request):
+    """Drag to reorder: the whole library list, top first."""
+    require_login(request)
+    body = await request.json()
+    ids = [str(i) for i in body.get("ids", []) if isinstance(i, str)][:1000]
+    db.set_order(ids)
+    return {"ok": True}
 
 
 @app.get("/a/{article_id}")
@@ -284,12 +295,12 @@ def finished(a: dict) -> bool:
 @app.get("/a/{article_id}/next")
 def next_article(request: Request, article_id: str, q: str = "", kw: str = "", fav: int = 0):
     """For autoplay: the next article down the list this one was opened from
-    (the library with its search, tag or Favourites filter, or everything,
-    newest first), skipping ones already listened to or not voiced yet."""
+    (the library in your dragged order, with its search, tag or Favourites
+    filter if it had one), skipping ones already listened to or not voiced yet."""
     require_login(request)
-    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), limit=1000)
+    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), limit=1000, ordered=True)
     if article_id not in [a["id"] for a in items]:
-        items = db.search(limit=1000)
+        items = db.search(limit=1000, ordered=True)
     ids = [a["id"] for a in items]
     start = ids.index(article_id) + 1 if article_id in ids else 0
     for a in items[start:]:

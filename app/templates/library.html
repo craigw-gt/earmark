@@ -17,13 +17,14 @@
 </div>
 {% endif %}
 
-<div class="list" data-poll="{{ items|selectattr('status','in',['queued','processing'])|list|length }}">
+<div class="list{% if draggable %} sortable{% endif %}" data-poll="{{ items|selectattr('status','in',['queued','processing'])|list|length }}">
   {% for a in items %}{% include "_item.html" %}{% else %}
   <p class="empty">{% if q or kw or fav %}Nothing matches that.{% else %}Nothing saved yet. <a href="/">Add your first article.</a>{% endif %}</p>
   {% endfor %}
 </div>
 {% endblock %}
 {% block scripts %}
+{% if draggable %}<script src="/static/reorder.js?v=1"></script>{% endif %}
 <script>try { sessionStorage.setItem('playlist', new URLSearchParams(location.search).toString()); } catch {}</script>
 <script>if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);</script>
 {% endblock %}
