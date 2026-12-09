@@ -300,3 +300,22 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 @keyframes engine-pulse { 50% { opacity: .2; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .engine .dot { animation: none; } }
 .engine + .busy::before { content: none; }
+
+/* ---------- tag topics (Feed) and applying one to older articles ---------- */
+.topic-list { list-style: none; padding: 0; margin: var(--md) 0; }
+.prose .topic-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 8px 0; border-top: 2px solid var(--surface-strong); }
+.topic-name { font-weight: 800; flex: 1 1 auto; }
+.topic-edit summary { cursor: pointer; font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.topic-edit[open] { flex-basis: 100%; }
+.topic-edit form { margin-top: 8px; }
+.topic-edit .copyrow input { font: 15px var(--body); padding: 6px 8px; border: var(--rule); }
+#topics > form.copyrow input { font: 15px var(--body); padding: 8px 10px; border: var(--rule); }
+.topic-review ul { list-style: none; padding: 0; }
+.prose .topic-review li { margin: 0; padding: 12px 0; border-top: 2px solid var(--surface-strong); }
+.topic-review label { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.topic-review label > span { display: flex; flex-direction: column; gap: 4px; }
+.topic-review input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.topic-why { font-style: italic; color: var(--text-muted); }
+.topic-pending { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.topic-review label { text-transform: none; letter-spacing: 0; font: 400 16px/1.4 var(--body); color: var(--text); }
+.topic-review label strong { font-weight: 800; }

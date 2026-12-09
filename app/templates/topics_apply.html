@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Apply “{{ topic.name }}” · {{ app_name }}{% endblock %}
+{% block main %}
+<section class="card prose">
+  <h1>Apply “{{ topic.name }}”</h1>
+  {% if matches %}
+  <p>These older articles look relevant, strongest first. The ticked ones are good matches; the others are possible ones. Choose which get the tag, then confirm.</p>
+  <form method="post" action="/topics/apply" class="topic-review">
+    <input type="hidden" name="name" value="{{ topic.name }}">
+    <ul>
+      {% for m in matches %}
+      <li>
+        <input type="hidden" name="shown" value="{{ m.id }}">
+        <label>
+          <input type="checkbox" name="tick" value="{{ m.id }}" {% if m.strong %}checked{% endif %}>
+          <span><strong>{{ m.title }}</strong>{% if m.site %} <span class="hint">{{ m.site }}</span>{% endif %}
+          <span class="topic-why">“{{ m.passage|truncate(220) }}”</span>
+          <span class="hint">{{ 'Good match' if m.strong else 'Possible match' }}</span></span>
+        </label>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Articles you leave unticked won't be suggested for this topic again.</p>
+    <div class="actions">
+      <button class="btn primary" type="submit">Add tag to ticked articles</button>
+      <a class="btn ghost" href="/settings#topics">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+  <p>None of your older articles look relevant to this topic. New articles will still be checked for it.</p>
+  <form method="post" action="/topics/apply">
+    <input type="hidden" name="name" value="{{ topic.name }}">
+    <div class="actions"><button class="btn primary" type="submit">OK</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

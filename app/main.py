@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from . import config, db, extract, speechify, tts, worker
+from . import config, db, extract, speechify, tags, tts, worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("earmark")
@@ -312,14 +312,23 @@ def toggle_favourite(request: Request, article_id: str):
 @app.post("/a/{article_id}/keywords")
 async def set_keywords(request: Request, article_id: str):
     require_login(request)
-    article_or_404(article_id)
+    a = article_or_404(article_id)
     body = await request.json()
-    clean = []
+    known = {k.lower(): k for k, _ in db.all_keywords()}
+    clean: list[str] = []
     for k in body.get("keywords", [])[:20]:
-        k = str(k).strip().lower()[:40]
-        if k and k not in clean:
-            clean.append(k)
-    db.update(article_id, keywords=clean)
+        k = tags.clean_name(k)
+        if k and k.lower() not in {c.lower() for c in clean}:
+            clean.append(known.get(k.lower(), k))  # use the library's usual capitals
+    # Remember tags taken off by hand, so automatic tagging never puts them back.
+    removed = {t.lower(): t for t in json.loads(a.get("tags_removed") or "[]")}
+    now = {c.lower() for c in clean}
+    for k in a["keywords"]:
+        if k.lower() not in now:
+            removed[k.lower()] = k
+    for k in now:
+        removed.pop(k, None)
+    db.update(article_id, keywords=clean, tags_removed=json.dumps(list(removed.values())))
     return {"keywords": clean}
 
 
@@ -504,6 +513,7 @@ def helper_done(request: Request, article_id: str, token: str = Form(...), meta:
     db.update(article_id, **info, segments=segments, duration=round(duration, 3), status="ready", progress=1,
               error=None, helper_token=None, helper_at=None, voice=None)
     worker.helper_finished(article_id)
+    tags.tag_later(article_id)
     log.info("helper finished %s (%.0fs audio)", article_id, duration)
     return {"ok": True}
 
@@ -536,8 +546,84 @@ def settings_page(request: Request):
          "used": speechify.used(), "allowance": config.SPEECHIFY_MONTHLY,
          "full": speechify.allowance_full(), "month": datetime.now().strftime("%B"),
          "checked": float(db.get_setting("speechify_checked") or 0) or None,
-         "checked_now": request.query_params.get("checked")},
+         "checked_now": request.query_params.get("checked"),
+         "topics": tags.topics(), "applied": request.query_params.get("applied")},
     )
+
+
+# ---------- tag topics (see tags.py) ----------
+
+def _topic_index(name: str) -> int:
+    for i, t in enumerate(tags.topics()):
+        if t["name"].lower() == name.lower():
+            return i
+    raise HTTPException(404, "No such topic")
+
+
+@app.post("/topics/add")
+def topic_add(request: Request, name: str = Form(...)):
+    require_login(request)
+    name = tags.clean_name(name)
+    items = tags.topics()
+    if name and name.lower() not in {t["name"].lower() for t in items}:
+        has_articles = any(a["status"] == "ready" for a in db.search(limit=5))
+        items.append({"name": name, "applied": not has_articles})
+        tags.save_topics(items)
+        if has_articles:
+            return RedirectResponse(f"/topics/apply?name={quote(name)}", status_code=303)
+    return RedirectResponse("/settings#topics", status_code=303)
+
+
+@app.post("/topics/rename")
+def topic_rename(request: Request, name: str = Form(...), new: str = Form(...)):
+    require_login(request)
+    items = tags.topics()
+    i = _topic_index(name)
+    new = tags.clean_name(new)
+    if new and new != items[i]["name"] and new.lower() not in {t["name"].lower() for j, t in enumerate(items) if j != i}:
+        items[i] = {"name": new, "applied": False}  # new wording, new meaning: check older articles again
+        tags.save_topics(items)
+    return RedirectResponse("/settings#topics", status_code=303)
+
+
+@app.post("/topics/remove")
+def topic_remove(request: Request, name: str = Form(...)):
+    require_login(request)
+    items = tags.topics()
+    del items[_topic_index(name)]
+    tags.save_topics(items)
+    return RedirectResponse("/settings#topics", status_code=303)
+
+
+@app.get("/topics/apply")
+def topic_review(request: Request, name: str):
+    require_login(request)
+    topic = tags.topics()[_topic_index(name)]
+    return templates.TemplateResponse(request, "topics_apply.html", {"topic": topic, "matches": tags.matches(topic["name"])})
+
+
+@app.post("/topics/apply")
+async def topic_apply(request: Request):
+    require_login(request)
+    form = await request.form()
+    items = tags.topics()
+    i = _topic_index(str(form.get("name", "")))
+    name = items[i]["name"]
+    ticked = set(form.getlist("tick"))
+    for article_id in form.getlist("shown"):
+        a = db.get(article_id)
+        if not a:
+            continue
+        if article_id in ticked:
+            if name.lower() not in {k.lower() for k in a["keywords"]}:
+                db.update(article_id, keywords=a["keywords"] + [name])
+        else:  # turned down: never suggest it for this article again
+            removed = json.loads(a.get("tags_removed") or "[]")
+            if name.lower() not in {t.lower() for t in removed}:
+                db.update(article_id, tags_removed=json.dumps(removed + [name]))
+    items[i]["applied"] = True
+    tags.save_topics(items)
+    return RedirectResponse(f"/settings?applied={len(ticked)}#topics", status_code=303)
 
 
 @app.post("/settings/voice")

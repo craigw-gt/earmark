@@ -13,7 +13,7 @@ import threading
 import time
 import traceback
 
-from . import config, db, extract, speechify, tts
+from . import config, db, extract, speechify, tags, tts
 
 log = logging.getLogger("earmark.worker")
 
@@ -150,8 +150,8 @@ def process(article_id: str) -> None:
     try:
         html = extract.fetch(article["url"])
         info = extract.extract(html, article["url"])
-        keywords = extract.suggest_keywords(info["title"], info["paragraphs"])
-        db.update(article_id, keywords=keywords, **info)
+        db.update(article_id, **info)
+        tags.tag_later(article_id)  # picked in the background, so voicing isn't held up
         article = db.get(article_id)
 
         last = {"p": 0.0}

@@ -18,6 +18,37 @@
   <p class="hint">Treat this address like a password: anyone with it can hear your library. It's marked so podcast directories won't list it.</p>
 </section>
 
+<section class="card prose" id="topics">
+  <h2>Tag topics</h2>
+  <p>New articles are tagged with the topics below that they're about, matched by meaning, plus names of companies, products and people they mention.</p>
+  {% if applied is not none %}<p class="status good"><strong>Done.</strong> Added to {{ applied }} article{{ '' if applied == '1' else 's' }}.</p>{% endif %}
+  <ul class="topic-list">
+    {% for t in topics %}
+    <li>
+      <span class="topic-name">{{ t.name }}</span>
+      {% if not t.applied %}<span class="topic-pending">Not yet applied</span><a class="btn small" href="/topics/apply?name={{ t.name|urlencode }}" aria-label="Apply {{ t.name }} to older articles">Apply</a>{% endif %}
+      <details class="topic-edit">
+        <summary>Edit</summary>
+        <form method="post" action="/topics/rename" class="copyrow">
+          <input type="hidden" name="name" value="{{ t.name }}">
+          <input name="new" value="{{ t.name }}" maxlength="40" aria-label="New wording for {{ t.name }}">
+          <button class="btn small" type="submit">Save</button>
+        </form>
+        <form method="post" action="/topics/remove" onsubmit="return confirm('Remove “{{ t.name }}” from your topics? Articles already tagged with it keep the tag.')">
+          <input type="hidden" name="name" value="{{ t.name }}">
+          <button class="btn ghost small" type="submit">Remove topic</button>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/topics/add" class="copyrow">
+    <input name="name" maxlength="40" placeholder="Add a topic, for example service design" aria-label="New topic" required>
+    <button class="btn" type="submit">Add</button>
+  </form>
+  <p class="hint">A new or reworded topic is checked against your older articles once, and you choose which ones get it. After that, new articles are checked automatically.</p>
+</section>
+
 <section class="card prose" id="voice">
   <h2>Voices</h2>
   {% if not speechify_on %}

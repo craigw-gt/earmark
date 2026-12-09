@@ -30,7 +30,10 @@ CREATE TABLE IF NOT EXISTS articles (
     helper_at   REAL,          -- last time that helper reported progress
     position    REAL,          -- seconds listened to, saved by the player (duration = finished)
     position_at REAL,          -- when that was saved
-    voice       TEXT           -- Speechify voice id, or NULL for Lewis (Kokoro)
+    voice       TEXT,          -- Speechify voice id, or NULL for Lewis (Kokoro)
+    vectors     BLOB,          -- the text as embedding vectors (float16), for matching tag topics
+    tags_auto   TEXT,          -- JSON: the tags last picked automatically (the rest were added by hand)
+    tags_removed TEXT          -- JSON: tags the owner removed or turned down, never re-added
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -69,7 +72,7 @@ def init() -> None:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
         for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
-                           ("voice", "TEXT")):
+                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -179,12 +182,18 @@ def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int 
 
 
 def all_keywords() -> list[tuple[str, int]]:
+    """Every tag with how many articles use it. Tags match regardless of
+    capitals ("openai" and "OpenAI" are one tag), shown in their usual form."""
     counts: dict[str, int] = {}
+    forms: dict[str, dict[str, int]] = {}
     with db() as c:
         for row in c.execute("SELECT keywords FROM articles WHERE status='ready'"):
             for k in json.loads(row["keywords"] or "[]"):
-                counts[k] = counts.get(k, 0) + 1
-    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+                counts[k.lower()] = counts.get(k.lower(), 0) + 1
+                forms.setdefault(k.lower(), {}).setdefault(k, 0)
+                forms[k.lower()][k] += 1
+    shown = {key: max(f, key=f.get) for key, f in forms.items()}
+    return sorted(((shown[k], n) for k, n in counts.items()), key=lambda kv: (-kv[1], kv[0].lower()))
 
 
 def pending_ids() -> list[str]:

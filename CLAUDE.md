@@ -13,7 +13,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 
 - **Python 3.13**, FastAPI with Jinja2 templates, served by uvicorn. kokoro-onnx doesn't support Python 3.14 yet, so the server uses a uv-managed 3.13.
 - **SQLite** (WAL mode, foreign keys on) in `data/earmark.db`; audio in `data/audio/`.
-- **Extraction:** httpx fetch with a browser User-Agent, then trafilatura for the text and metadata. Keywords come from YAKE, filtered by wordfreq so they aren't too generic.
+- **Extraction:** httpx fetch with a browser User-Agent, then trafilatura for the text and metadata. Tags (keywords) come from `app/tags.py` (see Tags below).
 - **Voice:** kokoro-onnx 0.6.x (`models/kokoro-v1.0.onnx` and `models/voices-v1.0.bin`), voice `bm_lewis`, language `en-gb`. Phonemisation runs under a lock, but sentences are voiced in parallel threads, one per core, capped at 4. ffmpeg encodes 64k mono MP3, with PCM piped in so memory stays flat. Per-sentence timings drive the read-along highlight and a WebVTT transcript.
 - **Speechify (optional):** with `SPEECHIFY_API_KEY` set, the server voices articles through Speechify's API first (model simba-3.5, raw 24kHz PCM, one paragraph per request, at most 3 at once and 1 a second). Word timings in its reply become the per-sentence timings. Lewis (Kokoro) is the backup.
 - **Frontend:** plain server-rendered HTML plus small vanilla JS files. It's a PWA with a share target (`/share`), so it appears in the Android share menu. A Media Session handles lock-screen controls.
@@ -26,18 +26,30 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
 - `app/speechify.py`: Speechify voicing, the voice pool and choosing a voice per author, the monthly character count, and problem tracking (the warning banner).
 - `app/names.py`: common first names, to guess an author's gender for the voice.
+- `app/tags.py`: picking tags: the owner's topic list matched by meaning, names, rules, background tagging, and finding older articles for a new topic.
 - `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes. While Speechify is usable, the server takes every article itself and the helper only gets the ones Speechify couldn't do (they're read by Lewis).
 - `app/main.py`: all routes and the `THEMES` registry, which maps each theme id to its label, stylesheet and browser bar colour.
 - `app/lab.py`: throwaway prototypes under `/lab`, behind the login and kept apart from the main app (templates in `app/templates/lab/`, files in `app/static/lab/`). `EXPERIMENTS` lists them on the Feed page's Lab card. The first is `/lab/voice`: hands-free voice notes with the Web Speech API (say a wake phrase such as "Earmark note", then dictate; "cancel" discards; the phrase, strictness and silence are settings), saving to a scratch list in the browser only.
 - `app/templates/`: `base.html`, `home.html`, `library.html`, `article.html`, `settings.html` (labelled "Feed" in the nav, and holding the theme picker), `login.html`, and partials `_item.html` and `_mark.html`.
 - `app/static/`: one stylesheet per theme (`app.css`, `editorial.css`), plus `app.js`, `article.js` (player, read-along, notes, Discuss/Copy/Share), `sw.js`, `fonts/` (OFL, self-hosted) and `icons/`.
 - `deploy/`: `setup.sh` (one-time install), `update.sh` (git pull, reinstall, restart) and the systemd unit.
-- `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work) `helper.py` (the helper, below) and `helper_login_item.sh` (runs the helper at login on a Mac). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
+- `scripts/`: model download, icon generation, `seed_demo.py` (sample articles for UI work), `retag.py` (re-tag existing articles with the current rules; shows changes unless run with `--apply`) `helper.py` (the helper, below) and `helper_login_item.sh` (runs the helper at login on a Mac). `requirements-helper.txt` holds the helper's extra package, a bundled ffmpeg.
 - `design/`: design.md files used to create the themes.
 
 ## Themes
 
 There are two, switchable under Feed → Appearance: Deconstructivist (`app.css`, the default) and Editorial (`editorial.css`). Both style the same templates, so a template change has to be checked in both. Both carry the tag rollover "jiggle", which runs on mouse or trackpad only and respects reduced motion. A saved theme that no longer exists falls back to Deconstructivist.
+
+## Tags
+
+Each article gets up to 6 tags, picked in the background as soon as its text is extracted (and again when the helper uploads it). Two models, both free and offline, load on first use: spaCy's `en_core_web_sm` (names and parts of speech) and `BAAI/bge-small-en-v1.5` via fastembed (meaning; downloaded once into `models/embed/`).
+
+1. **Topics** from the owner's list (Feed → Tag topics, seeded with product design topics in `DEFAULT_TOPICS`), matched by meaning. Each article's text is stored as a few embedding vectors (`vectors` column). A topic fits if the mean of its two best-matching pieces scores at least `STRONG` (0.68) and is within `NEAR_BEST` of the article's best topic, or if the topic is named outright at least twice. Up to 3.
+2. **Names** of companies, products and people mentioned at least twice. People only by full name: a lone surname counts towards a full name if a first name ever comes before it. Places, generic acronyms (AI, GPU, CEO), lone first names and ordinary words that are sometimes capitalised are left out. Up to 3.
+3. **Library tags** the article mentions at least twice.
+4. **Key phrases** (YAKE), only to make up at least 3 tags, and only nouns mentioned twice, with no numbers, dates, amounts or verbs.
+
+Tags match regardless of capitals and keep their usual form (OpenAI, NVIDIA). `tags_auto` holds the last automatic pick, so re-tagging keeps tags added by hand. `tags_removed` holds tags the owner removed or turned down, which are never added again. A new or reworded topic is marked "Not yet applied" with an Apply button: it lists older articles the topic fits (good matches ticked, possible ones from 0.62 unticked, each with the sentence that matched), and only the ticked ones get the tag.
 
 ## Features in place
 
@@ -82,15 +94,3 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 5. **Remove tags from the Feed page.** Add a section under Feed listing every keyword (tag) with how many articles use it, with a way to remove a tag from all articles at once. Ask before removing, since it can't be undone.
 6. **Pin tags.** Pin a keyword (tag) so it always shows among the first in the library's tag list, ahead of the rest (which stay sorted by how many articles use them). Pins are kept on the server, so every device sees them. Pin and unpin from the tag list under Feed (item 5), and perhaps by a long press on the library.
 7. **Tag list on two lines, with "show all".** On the library page, the tag list wraps onto at most two lines instead of scrolling sideways, with a chevron button to expand it and show every tag (and collapse it again). Pinned tags (item 6) come first. Check both themes and a phone-width screen.
-8. **Better tags.** Tags are picked automatically by YAKE plus a word-frequency filter (`suggest_keywords` in `app/extract.py`), and too many are meaningless. Real examples from the live library: "n't" (twice), "twelve years", "opens", "leaving google", "billions", "fiscal year", "cohen". Good ones: "prototype", "problem definition", "openai", "nvidia", "anthropic". Rules to apply:
-   - Never word fragments. (Done: "n't" came from curly apostrophes, which are now treated like straight ones, and contraction fragments are rejected.)
-   - No numbers, amounts or time spans ("twelve years", "billions", "fiscal year", "2030").
-   - No verbs or verb-led phrases ("opens"). Cut a phrase down to the named thing in it: "leaving google" becomes "google".
-   - Prefer named companies, products and technologies (OpenAI, NVIDIA, Google) and topic nouns or phrases (prototype, problem definition, design skills).
-   - People only by full name, never a lone surname ("cohen").
-   - Reuse tags already in the library when an article mentions them, so tags group articles together rather than each article getting its own one-off tags.
-   - Show names with their proper capitals (OpenAI, NVIDIA) while still matching regardless of case.
-   - Fewer, better tags: up to 6, and 3 good ones beat 6 weak ones.
-   - Tags should be useful to the owner professionally. The owner is a product designer, so many articles are about that field. Each article should get two kinds of tag: **professional topics** from a vocabulary of the field (for example user research, usability testing, prototyping, design systems, interaction design, accessibility, product strategy, problem definition, discovery, design leadership, design careers, AI in design), and **specific tags** that pin the article down (companies, products, technologies, named methods: OpenAI, NVIDIA, Figma, jobs to be done). Match the vocabulary by meaning, not only exact words: an article about testing an app with five users is "usability testing" even if that phrase never appears. Keep the vocabulary editable (a list under Feed, seeded with product design topics) rather than hard-coded, since the repo is public and other installs may work in other fields. Articles outside the field still get sensible topic tags.
-   - **Apply a new topic to existing articles.** New articles are always checked against the whole vocabulary as they're added, so a topic only needs applying to older articles once: when it's first created, or when its wording is edited (which changes what it means). Such topics are marked "Not yet applied", with one button to apply them. It reviews every existing article by meaning, then shows the matches first (title, plus the passage that matched, strongest first, each with a tick box), and only tags the ones the owner confirms. After that the topic counts as applied and has no button. Never remove tags this way, and remember tags the owner has removed from an article or unticked, so neither a sync nor a later change re-adds them. If the matching method itself is ever improved, offer a one-off re-check of everything rather than per-topic buttons. It should be quick: it compares the topic with a compact summary stored for each article when it's voiced, without re-reading the articles.
-   Most of these need to know which words are names, nouns or verbs. A small free language model such as spaCy's `en_core_web_sm` (MIT licence, small enough for the server) can do that offline. Decide whether to re-tag existing articles (keeping any tags added by hand) once it's built.
