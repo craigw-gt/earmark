@@ -138,15 +138,16 @@ def article_or_404(article_id: str) -> dict:
     return article
 
 
-def add_url(url: str) -> str:
-    """Queue a URL, or return the existing article if it's already saved."""
+def add_url(url: str, lewis: bool = False) -> str:
+    """Queue a URL, or return the existing article if it's already saved.
+    lewis: the owner asked for Lewis rather than Speechify for this one."""
     url = url.strip()
     existing = db.get_by_url(url)
     if existing:
         if existing["status"] == "failed":
             worker.enqueue(existing["id"])
         return existing["id"]
-    article_id = db.create(url)
+    article_id = db.create(url, voice_pref="lewis" if lewis else None)
     worker.enqueue(article_id)
     return article_id
 
@@ -215,6 +216,7 @@ def home(request: Request):
     return templates.TemplateResponse(request, "home.html", {
         "recent": recent, "error": qp.get("error"),
         "added": _int("added"), "skipped": _int("skipped"), "max_batch": MAX_BATCH,
+        "offer_lewis": speechify.enabled() and not speechify.lewis_only(),
     })
 
 
@@ -222,16 +224,17 @@ MAX_BATCH = 25
 
 
 @app.post("/add")
-def add(request: Request, url: str = Form(...)):
+def add(request: Request, url: str = Form(...), lewis: str = Form("")):
     require_login(request)
+    lewis_on = lewis == "1"
     found = extract.find_urls(url)
     if not found:
         return RedirectResponse("/?error=That+doesn't+look+like+a+link.", status_code=303)
     if len(found) == 1:
-        return RedirectResponse(f"/a/{add_url(found[0])}", status_code=303)
+        return RedirectResponse(f"/a/{add_url(found[0], lewis_on)}", status_code=303)
     skipped = max(0, len(found) - MAX_BATCH)
     for u in found[:MAX_BATCH]:
-        add_url(u)
+        add_url(u, lewis_on)
     return RedirectResponse(f"/?added={len(found) - skipped}&skipped={skipped}", status_code=303)
 
 

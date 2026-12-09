@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS articles (
     voice       TEXT,          -- Speechify voice id, or NULL for Lewis (Kokoro)
     vectors     BLOB,          -- the text as embedding vectors (float16), for matching tag topics
     tags_auto   TEXT,          -- JSON: the tags last picked automatically (the rest were added by hand)
-    tags_removed TEXT          -- JSON: tags the owner removed or turned down, never re-added
+    tags_removed TEXT,         -- JSON: tags the owner removed or turned down, never re-added
+    voice_pref  TEXT           -- 'lewis' when the owner asked for Lewis when adding it
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -72,7 +73,7 @@ def init() -> None:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
         for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
-                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT")):
+                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -135,12 +136,12 @@ def get_by_url(url: str) -> dict | None:
         return to_dict(c.execute("SELECT * FROM articles WHERE url=?", (url,)).fetchone())
 
 
-def create(url: str) -> str:
+def create(url: str, voice_pref: str | None = None) -> str:
     article_id = new_id()
     with db() as c:
         c.execute(
-            "INSERT INTO articles(id, url, added_at, status) VALUES(?, ?, ?, 'queued')",
-            (article_id, url, time.time()),
+            "INSERT INTO articles(id, url, added_at, status, voice_pref) VALUES(?, ?, ?, 'queued', ?)",
+            (article_id, url, time.time(), voice_pref),
         )
     return article_id
 

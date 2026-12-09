@@ -292,3 +292,8 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .topic-why { font-style: italic; color: var(--color-slate); }
 .topic-pending { font: 400 12px var(--font-mono); background: var(--color-voltage-yellow); padding: 0 6px; }
 .topic-review label { text-transform: none; letter-spacing: 0; font: 500 16px/1.4 var(--font-sans); color: #000; }
+
+/* ---------- Add: choose Lewis for this article ---------- */
+.paste label.voice-pick { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; font: 500 15px/1.4 var(--font-sans);
+  text-transform: none; letter-spacing: 0; color: #000; cursor: pointer; }
+.voice-pick input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: #000; flex: none; }

@@ -319,3 +319,8 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .topic-pending { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
 .topic-review label { text-transform: none; letter-spacing: 0; font: 400 16px/1.4 var(--body); color: var(--text); }
 .topic-review label strong { font-weight: 800; }
+
+/* ---------- Add: choose Lewis for this article ---------- */
+.paste label.voice-pick { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; font: 400 15px/1.4 var(--body);
+  text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }
+.voice-pick input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }

@@ -43,6 +43,9 @@
   <form method="post" action="/add" class="paste">
     <label class="sr" for="url">Article link</label>
     <textarea id="url" name="url" rows="3" placeholder="Paste an article link, or several, one per line" required autocomplete="off" inputmode="url"></textarea>
+    {% if offer_lewis %}
+    <label class="voice-pick"><input type="checkbox" name="lewis" value="1"> <span><strong>Read by Lewis</strong> instead of a Speechify voice, to save your monthly allowance. Handy for articles you're keeping for reference.</span></label>
+    {% endif %}
     <div class="paste-actions">
       <button type="button" class="btn ghost" id="pasteBtn">Paste from clipboard</button>
       <button type="submit" class="btn primary">Make audio</button>
