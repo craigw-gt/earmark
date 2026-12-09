@@ -7,6 +7,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - The owner is a product designer, not a developer. Explain changes in plain language and show visual changes (screenshots) before calling them done.
 - British English everywhere, in UI copy and docs. Don't use em dashes (—) in any written text, including UI copy, docs and commit messages.
 - Keep it simple and cheap to run: one small VPS, no paid APIs, no build step, no JavaScript framework. (Speechify is used only on its free allowance, and Lewis takes over when that runs out.)
+- Add an entry to the top of `app/updates.py` for every change the owner would notice: the date, a short title and a sentence or two in plain language. It's shown in the Update log card under Feed.
 - After any change to a stylesheet or template, bump the `?v=` number on the stylesheet link in `app/templates/base.html` so phones don't keep an old cached copy.
 
 ## Stack
@@ -25,6 +26,7 @@ Earmark is a private, self-hosted web app. You share or paste an article link, a
 - `app/extract.py`: fetching, cleaning, sentence splitting, keywords and link finding (`find_urls` handles several links at once).
 - `app/tts.py`: model loading, parallel rendering, MP3 encoding and VTT output.
 - `app/speechify.py`: Speechify voicing, the voice pool and choosing a voice per author, the monthly character count, and problem tracking (the warning banner).
+- `app/updates.py`: the update log shown under Feed, newest first.
 - `app/names.py`: common first names, to guess an author's gender for the voice.
 - `app/tags.py`: picking tags: the owner's topic list matched by meaning, names, rules, background tagging, and finding older articles for a new topic.
 - `app/worker.py`: a single background thread with a FIFO queue. Articles are voiced one at a time. `ahead_of()` reports a waiting article's place in the queue. Deleting an article mid-render cancels it. It also shares the queue with the helper (below): while the helper has checked in within 30 seconds, the server leaves waiting articles to it, and takes back any the helper hasn't reported on for 3 minutes. While Speechify is usable, the server takes every article itself and the helper only gets the ones Speechify couldn't do (they're read by Lewis).

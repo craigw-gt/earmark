@@ -59,6 +59,7 @@ def when_label(ts) -> str:
 
 templates.env.filters["duration"] = duration_label
 templates.env.filters["date"] = date_label
+templates.env.filters["isodate"] = lambda d: f"{datetime.strptime(d, '%Y-%m-%d').day} {datetime.strptime(d, '%Y-%m-%d'):%b %Y}"
 templates.env.filters["when"] = when_label
 
 
@@ -120,6 +121,8 @@ def tags_in_order() -> list[tuple[str, int, bool]]:
 
 
 templates.env.globals["tags_in_order"] = tags_in_order
+from .updates import UPDATES  # noqa: E402
+templates.env.globals["updates"] = UPDATES
 templates.env.globals["autoplay_on"] = lambda: db.get_setting("autoplay", "on") != "off"
 
 
