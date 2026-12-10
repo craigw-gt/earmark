@@ -395,3 +395,17 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .item.heard:nth-child(5n+3) { background-image: linear-gradient(90deg, var(--color-graphite) var(--p), transparent var(--p)); }
 .item.heard.dragging { background-image: none; }
 .item:nth-child(5n+3) .item-meta .voice { color: var(--color-smoke); }
+
+/* ---------- Tabs (Feed → Tags in your library) ---------- */
+.tabs { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid currentColor; }
+.tabs [role=tab] { font: 500 13px/1 var(--font-sans); text-transform: uppercase; letter-spacing: .02em; color: inherit; opacity: .6;
+  background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 12px 12px 10px; cursor: pointer; }
+.tabs [role=tab] small { font-size: 11px; margin-left: 4px; }
+.tabs [role=tab][aria-selected=true] { opacity: 1; border-bottom-color: currentColor; }
+.tabs [role=tab]:hover { opacity: 1; }
+.tabs [role=tab]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.tab-panel .tag-admin { margin-top: 0; }
+.prose .tag-admin.inactive li { grid-template-columns: 1fr auto; }
+.tag-admin.inactive .tag-name { opacity: .6; text-decoration: line-through; }
+.prose .tag-admin li:first-child { border-top: 0; }
+#tags .hint { color: inherit; opacity: .75; }

@@ -348,21 +348,20 @@ def pin_tag(request: Request, name: str = Form(...)):
 
 @app.post("/tags/remove")
 def remove_tag(request: Request, name: str = Form(...)):
-    """Take a tag off every article. Each article remembers it was removed,
-    so automatic tagging never puts it back."""
+    """Make a tag inactive: take it off every article, and never add it
+    automatically again (see tags.deactivate)."""
     require_login(request)
-    gone = name.lower()
-    count = 0
-    for a in db.search(limit=100000):
-        if gone not in [k.lower() for k in a["keywords"]]:
-            continue
-        removed = {t.lower(): t for t in json.loads(a.get("tags_removed") or "[]")}
-        removed[gone] = name
-        db.update(a["id"], keywords=[k for k in a["keywords"] if k.lower() != gone],
-                  tags_removed=json.dumps(list(removed.values())))
-        count += 1
-    db.put_setting("tag_pins", json.dumps([p for p in pinned_tags() if p.lower() != gone]))
-    return RedirectResponse(f"/settings?untagged={quote(name)}&from={count}#tags", status_code=303)
+    count = tags.deactivate(name)
+    db.put_setting("tag_pins", json.dumps([p for p in pinned_tags() if p.lower() != name.lower()]))
+    return RedirectResponse(f"/settings?untagged={quote(name)}&from={count}&tab=inactive#tags", status_code=303)
+
+
+@app.post("/tags/reactivate")
+def reactivate_tag(request: Request, name: str = Form(...)):
+    """Turn an inactive tag back on, and add it to every article it fits."""
+    require_login(request)
+    added = tags.reactivate(name)
+    return RedirectResponse(f"/settings?retagged={quote(name)}&added={added}#tags", status_code=303)
 
 
 @app.post("/settings/autoplay")
@@ -431,6 +430,7 @@ async def set_keywords(request: Request, article_id: str):
     for k in now:
         removed.pop(k, None)
     db.update(article_id, keywords=clean, tags_removed=json.dumps(list(removed.values())))
+    tags.reactivate_quietly(clean)  # adding an inactive tag by hand turns it back on
     return {"keywords": clean}
 
 
@@ -652,7 +652,9 @@ def settings_page(request: Request):
          "checked": float(db.get_setting("speechify_checked") or 0) or None,
          "checked_now": request.query_params.get("checked"),
          "topics": tags.topics(), "applied": request.query_params.get("applied"),
-         "untagged": request.query_params.get("untagged"), "untagged_from": request.query_params.get("from")},
+         "untagged": request.query_params.get("untagged"), "untagged_from": request.query_params.get("from"),
+         "retagged": request.query_params.get("retagged"), "retagged_added": request.query_params.get("added"),
+         "inactive_tags": tags.inactive(), "tag_tab": request.query_params.get("tab", "active")},
     )
 
 
@@ -722,6 +724,7 @@ async def topic_apply(request: Request):
         if article_id in ticked:
             if name.lower() not in {k.lower() for k in a["keywords"]}:
                 db.update(article_id, keywords=a["keywords"] + [name])
+                tags.reactivate_quietly([name])
         else:  # turned down: never suggest it for this article again
             removed = json.loads(a.get("tags_removed") or "[]")
             if name.lower() not in {t.lower() for t in removed}:

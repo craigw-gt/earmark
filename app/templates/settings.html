@@ -50,10 +50,17 @@
 </section>
 
 {% set all_tags = tags_in_order() %}
+{% set on_inactive = tag_tab == 'inactive' %}
 <section class="card prose" id="tags">
   <h2>Tags in your library</h2>
-  <p>Every tag on your articles, with how many use it. Pinned tags come first in the library's tag list.</p>
-  {% if untagged %}<p class="status good" role="status"><strong>Removed “{{ untagged }}”</strong> from {{ untagged_from }} article{{ '' if untagged_from == '1' else 's' }}. It won't be added back to them automatically.</p>{% endif %}
+  <p>Active tags appear on your articles and in the library. Inactive tags are turned off: they're never added to any article automatically.</p>
+  {% if untagged %}<p class="status good" role="status"><strong>“{{ untagged }}” is now inactive.</strong> Taken off {{ untagged_from }} article{{ '' if untagged_from == '1' else 's' }}, and it won't be added to any article again unless you reactivate it.</p>{% endif %}
+  {% if retagged %}<p class="status good" role="status"><strong>“{{ retagged }}” is active again.</strong> {% if retagged_added == '0' %}No articles mention it enough to tag them, but new ones can get it.{% else %}Added to {{ retagged_added }} article{{ '' if retagged_added == '1' else 's' }} it fits.{% endif %}</p>{% endif %}
+  <div class="tabs" role="tablist" aria-label="Tags">
+    <button type="button" role="tab" id="tab-active" aria-controls="panel-active" aria-selected="{{ 'false' if on_inactive else 'true' }}"{% if on_inactive %} tabindex="-1"{% endif %}>Active <small>{{ all_tags|length }}</small></button>
+    <button type="button" role="tab" id="tab-inactive" aria-controls="panel-inactive" aria-selected="{{ 'true' if on_inactive else 'false' }}"{% if not on_inactive %} tabindex="-1"{% endif %}>Inactive <small>{{ inactive_tags|length }}</small></button>
+  </div>
+  <div class="tab-panel" role="tabpanel" id="panel-active" aria-labelledby="tab-active"{% if on_inactive %} hidden{% endif %}>
   {% if all_tags %}
   <ul class="tag-admin">
     {% for k, n, pinned in all_tags %}
@@ -66,9 +73,9 @@
         <input type="hidden" name="name" value="{{ k }}">
         <button class="btn small{% if pinned %} primary{% endif %}" type="submit" aria-pressed="{{ 'true' if pinned else 'false' }}" aria-label="{{ 'Unpin' if pinned else 'Pin' }} {{ k }}">{{ 'Pinned' if pinned else 'Pin' }}</button>
       </form>
-      <form method="post" action="/tags/remove" onsubmit="return confirm({{ ('Remove “' ~ k ~ '” from ' ~ n ~ ' article' ~ ('' if n == 1 else 's') ~ '? This can\'t be undone, and it won\'t be added back to them automatically.')|tojson|forceescape }})">
+      <form method="post" action="/tags/remove" onsubmit="return confirm({{ ('Make “' ~ k ~ '” inactive? It comes off ' ~ n ~ ' article' ~ ('' if n == 1 else 's') ~ ' and won\'t be added to any article again until you reactivate it.')|tojson|forceescape }})">
         <input type="hidden" name="name" value="{{ k }}">
-        <button class="btn ghost small" type="submit" aria-label="Remove {{ k }} from all articles">Remove</button>
+        <button class="btn ghost small" type="submit" aria-label="Make {{ k }} inactive">Deactivate</button>
       </form>
     </li>
     {% endfor %}
@@ -76,7 +83,50 @@
   {% else %}
   <p class="hint">No tags yet. They appear as articles are added.</p>
   {% endif %}
+  </div>
+  <div class="tab-panel" role="tabpanel" id="panel-inactive" aria-labelledby="tab-inactive"{% if not on_inactive %} hidden{% endif %}>
+  {% if inactive_tags %}
+  <ul class="tag-admin inactive">
+    {% for k in inactive_tags %}
+    <li>
+      <div class="tag-info"><span class="tag-name">{{ k }}</span></div>
+      <form method="post" action="/tags/reactivate" onsubmit="this.querySelector('button').textContent = 'Re-indexing…'">
+        <input type="hidden" name="name" value="{{ k }}">
+        <button class="btn small" type="submit" aria-label="Reactivate {{ k }} and add it to articles it fits">Reactivate</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint">Reactivating a tag adds it to every article it fits, except ones you took it off by hand.</p>
+  {% else %}
+  <p class="hint">No inactive tags. Deactivate a tag to stop it being added to articles.</p>
+  {% endif %}
+  </div>
 </section>
+<script>
+  // Active / Inactive tabs: click, or the arrow keys once a tab has focus
+  (() => {
+    const tabs = [...document.querySelectorAll('#tags [role=tab]')];
+    const pick = (t, focus) => {
+      tabs.forEach((x) => {
+        const on = x === t;
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) t.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => pick(t));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          pick(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true);
+        }
+      });
+    });
+  })();
+</script>
 
 <section class="card prose" id="voice">
   <h2>Voices</h2>

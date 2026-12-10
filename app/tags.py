@@ -242,6 +242,7 @@ def suggest(article: dict, vecs: np.ndarray, library_tags: list[str] | None = No
     text_lower = text.lower()
     title = (article.get("title") or "").translate(APOSTROPHE)
     removed = {t.lower() for t in json.loads(article.get("tags_removed") or "[]")}
+    removed |= {t.lower() for t in inactive()}  # turned off library-wide
     picked: list[str] = []
 
     def add(tag: str) -> bool:
@@ -408,6 +409,96 @@ def _later(job) -> None:
 def tag_later(article_id: str) -> None:
     """Tag and summarise an article in the background."""
     _later(("tag", article_id))
+
+
+# ---------- inactive tags ----------
+# Tags the owner has turned off for the whole library (Feed → Tags in your
+# library → Inactive). Automatic tagging never gives them to any article.
+# Reactivating one re-indexes it: it's added to every article it fits.
+
+def inactive() -> list[str]:
+    """Inactive tags, most recently turned off first."""
+    raw = db.get_setting("tags_inactive")
+    if not raw:
+        return _seed_inactive()
+    return json.loads(raw)
+
+
+def _save_inactive(names: list[str]) -> None:
+    db.put_setting("tags_inactive", json.dumps(names))
+
+
+def _seed_inactive() -> list[str]:
+    """First run: before this list existed, removing a tag only blocked it on
+    the articles it was on. Tags removed like that, and now on no article,
+    start out inactive, and the block moves from those articles to the list."""
+    articles = db.search(limit=100000)
+    on = {k.lower() for a in articles for k in a["keywords"]}
+    topic_names = {t["name"].lower() for t in topics()}
+    found: dict[str, str] = {}
+    for a in articles:
+        for t in json.loads(a.get("tags_removed") or "[]"):
+            if t.lower() not in on and t.lower() not in topic_names:
+                found.setdefault(t.lower(), t)
+    for a in articles:
+        kept = [t for t in json.loads(a.get("tags_removed") or "[]") if t.lower() not in found]
+        if len(kept) != len(json.loads(a.get("tags_removed") or "[]")):
+            db.update(a["id"], tags_removed=json.dumps(kept))
+    names = sorted(found.values(), key=str.lower)
+    _save_inactive(names)
+    return names
+
+
+def deactivate(name: str) -> int:
+    """Take a tag off every article and turn it off for the library. Returns
+    how many articles had it."""
+    gone = name.lower()
+    count = 0
+    for a in db.search(limit=100000):
+        if gone in [k.lower() for k in a["keywords"]]:
+            db.update(a["id"], keywords=[k for k in a["keywords"] if k.lower() != gone])
+            count += 1
+    _save_inactive([name] + [t for t in inactive() if t.lower() != gone])
+    return count
+
+
+def reactivate_quietly(names: list[str]) -> None:
+    """Tags given to an article by hand come off the inactive list (no
+    re-indexing: the owner is choosing where they go)."""
+    wanted = {n.lower() for n in names}
+    now = inactive()
+    if any(t.lower() in wanted for t in now):
+        _save_inactive([t for t in now if t.lower() not in wanted])
+
+
+def reactivate(name: str) -> int:
+    """Turn a tag back on and add it to every ready article it fits: by
+    meaning for a topic from the owner's list, otherwise where the article
+    mentions it at least twice. Articles it was removed from by hand are left
+    alone. Returns how many articles it was added to."""
+    key = name.lower()
+    now = inactive()
+    name = next((t for t in now if t.lower() == key), name)
+    _save_inactive([t for t in now if t.lower() != key])
+    is_topic = key in {t["name"].lower() for t in topics()}
+    added = 0
+    with _lock:
+        for a in db.search(limit=100000):
+            if a["status"] != "ready" or not a["paragraphs"]:
+                continue
+            if key in {k.lower() for k in a["keywords"]}:
+                continue
+            if key in {t.lower() for t in json.loads(a.get("tags_removed") or "[]")}:
+                continue
+            text_lower = _text(a).lower()
+            if is_topic:
+                fits = topic_score(name, vectors(db.get(a["id"])), text_lower) >= STRONG
+            else:
+                fits = _mentions(name, text_lower) >= 2
+            if fits:
+                db.update(a["id"], keywords=a["keywords"] + [name])
+                added += 1
+    return added
 
 
 # ---------- applying a topic to older articles ----------

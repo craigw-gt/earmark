@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Active and inactive tags",
+     "Tags in your library now has two tabs. Deactivating a tag takes it off every article and stops it being added to any article again, new ones included. Reactivate it from the Inactive tab and it's added back to every article it fits."),
     ("2026-12-10", "Progress fills the card",
      "Instead of a thin bar along the bottom, the part of an article you've heard now tints the card's background from the left: pale blue in Deconstructivist, pale yellow in Editorial."),
     ("2026-12-10", "Delete from the card",

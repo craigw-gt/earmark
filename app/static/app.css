@@ -412,3 +412,16 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 
 /* Listening progress: the heard part of the card is tinted, from the left */
 .item.heard { background-image: linear-gradient(90deg, #e3e8ff var(--p), transparent var(--p)); }
+
+/* ---------- Tabs (Feed → Tags in your library) ---------- */
+.tabs { display: flex; gap: 0; margin: var(--md) 0 0; border-bottom: var(--rule); }
+.tabs [role=tab] { font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted);
+  background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; padding: 12px 14px 10px; cursor: pointer; }
+.tabs [role=tab] small { font-size: 11px; color: var(--accent); margin-left: 4px; }
+.tabs [role=tab][aria-selected=true] { color: var(--text); border-bottom-color: var(--primary); }
+.tabs [role=tab]:hover { color: var(--text); }
+.tabs [role=tab]:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tab-panel .tag-admin { margin-top: 0; }
+.prose .tag-admin.inactive li { grid-template-columns: 1fr auto; }
+.tag-admin.inactive .tag-name { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.prose .tab-panel .tag-admin li:first-child { border-top: 0; }
