@@ -309,6 +309,192 @@
     }
   });
 
+  // ----- car mode -----
+  // Two huge buttons for adding notes while driving: Note (tap, speak, and it
+  // saves after a pause or a second tap) and Play/Pause. Sounds and a buzz
+  // confirm each step, so there's no need to look. It stays on (and keeps the
+  // screen awake) until it's switched off, including when autoplay moves on.
+  (() => {
+    const car = document.getElementById('car');
+    if (!car) return;
+    const onBtn = document.getElementById('carOn');
+    const noteBig = document.getElementById('carNoteBig'), noteSub = document.getElementById('carNoteSub');
+    const playBig = document.getElementById('carPlayBig');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const QUIET = 2500;   // a pause this long after speaking saves the note
+    const NOTHING = 8000; // nothing heard for this long: give up
+    let rec = null, take = null; // take: { at, wasPlaying, finals: [], interim, quietTimer, giveUpTimer }
+
+    let ctx = null;
+    function tone(freqs, len = 0.12) {
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        let t = ctx.currentTime;
+        freqs.forEach((f) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = f; o.type = 'sine';
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+          o.connect(g).connect(ctx.destination);
+          o.start(t); o.stop(t + len + 0.02);
+          t += len + 0.04;
+        });
+      } catch {}
+    }
+    const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
+    const sounds = {
+      listen: () => { tone([660, 880]); buzz(60); },
+      saved: () => { tone([880, 1175, 1568], 0.1); buzz([40, 60, 40]); },
+      cancel: () => { tone([440, 330]); buzz(150); },
+      failed: () => { tone([300, 300, 300], 0.15); buzz([200, 100, 200]); },
+    };
+
+    async function keepAwake() {
+      if (!('wakeLock' in navigator) || document.hidden) return;
+      if (window.earmarkWake && !window.earmarkWake.released) return;
+      try { window.earmarkWake = await navigator.wakeLock.request('screen'); } catch {}
+    }
+    function letSleep() { window.earmarkWake?.release().catch(() => {}); window.earmarkWake = null; }
+
+    function showPlay() {
+      if (take) return;
+      playBig.textContent = audio.paused ? 'Play' : 'Pause';
+      car.querySelector('#carPlay').setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+    }
+    function idle() {
+      car.dataset.state = 'idle';
+      noteBig.textContent = 'Note';
+      noteSub.textContent = SR ? 'Tap, then speak' : "Dictation doesn't work in this browser";
+      showPlay();
+    }
+
+    function enter(remember = true) {
+      car.hidden = false;
+      document.documentElement.classList.add('car-on');
+      onBtn.setAttribute('aria-pressed', 'true');
+      if (remember) try { localStorage.setItem('carMode', '1'); } catch {}
+      idle();
+      keepAwake();
+    }
+    function leave() {
+      if (take) stopTake(false);
+      car.hidden = true;
+      document.documentElement.classList.remove('car-on');
+      onBtn.setAttribute('aria-pressed', 'false');
+      try { localStorage.removeItem('carMode'); } catch {}
+      letSleep();
+      onBtn.focus();
+    }
+
+    function heard() {
+      const text = [...take.finals, take.interim].join(' ').replace(/\s+/g, ' ').trim();
+      return text;
+    }
+    function startRec() {
+      rec = new SR();
+      rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (e) => {
+        if (!take) return;
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript.trim();
+          if (!t) continue;
+          if (e.results[i].isFinal) {
+            // Some phones repeat earlier words in each new result: keep the longest
+            const last = take.finals[take.finals.length - 1];
+            if (last && t.toLowerCase().startsWith(last.toLowerCase())) take.finals[take.finals.length - 1] = t;
+            else if (!last || !last.toLowerCase().endsWith(t.toLowerCase())) take.finals.push(t);
+          } else interim += ' ' + t;
+        }
+        take.interim = interim.trim();
+        const text = heard();
+        if (text) {
+          noteSub.textContent = text;
+          clearTimeout(take.giveUpTimer);
+          clearTimeout(take.quietTimer);
+          take.quietTimer = setTimeout(() => stopTake(true), QUIET);
+        }
+      };
+      rec.onerror = (e) => {
+        if (!take || e.error === 'no-speech' || e.error === 'aborted') return;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          stopTake(false, 'Allow the microphone to dictate notes');
+        }
+      };
+      rec.onend = () => {
+        rec = null;
+        if (!take) return;
+        if (heard()) stopTake(true);          // the phone stopped listening: keep what it heard
+        else try { startRec(); } catch {}     // nothing yet: listen again
+      };
+      try { rec.start(); } catch { rec = null; }
+    }
+
+    function startTake() {
+      if (!SR) { sounds.failed(); return; }
+      take = { at: audio.currentTime, wasPlaying: !audio.paused, finals: [], interim: '' };
+      audio.pause();
+      car.dataset.state = 'listening';
+      noteBig.textContent = 'Listening';
+      noteSub.textContent = 'Speak now. Tap again to save.';
+      playBig.textContent = 'Cancel';
+      car.querySelector('#carPlay').setAttribute('aria-label', 'Cancel this note');
+      sounds.listen();
+      take.giveUpTimer = setTimeout(() => stopTake(false, "Didn't hear anything"), NOTHING);
+      setTimeout(() => { if (take && !rec) startRec(); }, 350); // after the start tone
+    }
+
+    async function stopTake(save, why = '') {
+      const t = take;
+      if (!t) return;
+      take = null;
+      clearTimeout(t.quietTimer); clearTimeout(t.giveUpTimer);
+      if (rec) { const r = rec; rec = null; r.onend = null; try { r.abort(); } catch {} }
+      const text = [...t.finals, t.interim].join(' ').replace(/\s+/g, ' ').trim();
+      if (!save || !text) {
+        sounds.cancel();
+        idle();
+        if (why) noteSub.textContent = why;
+        if (t.wasPlaying) audio.play();
+        return;
+      }
+      car.dataset.state = 'saving';
+      noteBig.textContent = 'Saving';
+      noteSub.textContent = text;
+      try {
+        const note = await postJSON(`/a/${data.id}/notes`, { at: t.at, text: text.charAt(0).toUpperCase() + text.slice(1) });
+        if (!note) return;
+        data.notes.push(note);
+        renderNotes();
+        sounds.saved();
+        idle();
+        noteSub.textContent = `Saved at ${fmt(note.at)}`;
+      } catch {
+        sounds.failed();
+        idle();
+        noteSub.textContent = "Couldn't save that note";
+      }
+      if (t.wasPlaying) audio.play();
+    }
+
+    onBtn.onclick = () => (car.hidden ? enter() : leave());
+    document.getElementById('carOff').onclick = leave;
+    document.getElementById('carNote').onclick = () => (take ? stopTake(true) : startTake());
+    document.getElementById('carPlay').onclick = () => {
+      if (take) return stopTake(false);
+      if (audio.paused) audio.play(); else audio.pause();
+    };
+    audio.addEventListener('play', showPlay);
+    audio.addEventListener('pause', showPlay);
+    car.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); });
+    document.addEventListener('visibilitychange', () => { if (!car.hidden && car.isConnected) keepAwake(); });
+
+    let saved = null;
+    try { saved = localStorage.getItem('carMode'); } catch {}
+    if (saved) enter(false);
+  })();
+
   async function deleteNote(n) {
     if (!confirm('Delete this note?')) return;
     try {

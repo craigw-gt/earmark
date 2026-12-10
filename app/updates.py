@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Car mode",
+     "Tap Car mode under the player and the screen becomes two big buttons: Note and Play/Pause. Tap Note, speak, and it saves after a short pause (or tap again), with a sound and a buzz so you don't need to look. The screen stays on until you exit."),
     ("2026-12-10", "Your own notes on updates",
      "Rest the pointer on an entry in this log (or look for the pencil on a phone) to add your own detail to it. It's saved and shown under that entry."),
     ("2026-12-10", "Feed cards glide open",

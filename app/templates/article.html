@@ -100,8 +100,21 @@
     </div>
     <button type="button" id="speed" class="speed" aria-label="Playback speed">1×</button>
   </div>
-  <label class="follow"><input type="checkbox" id="follow" checked> Follow along</label>
+  <div class="player-foot">
+    <label class="follow"><input type="checkbox" id="follow" checked> Follow along</label>
+    {% if not public %}<button type="button" class="car-toggle" id="carOn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11M4 11h16v5H4zM6.5 16v2.5M17.5 16v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="13.5" r="1" fill="currentColor"/><circle cx="16.5" cy="13.5" r="1" fill="currentColor"/></svg>Car mode</button>{% endif %}
+  </div>
 </div>
+{% if not public %}
+<div class="car" id="car" role="dialog" aria-modal="true" aria-label="Car mode" hidden>
+  <div class="car-bar">
+    <span class="car-now">{{ a.title or 'Car mode' }}</span>
+    <button type="button" class="car-exit" id="carOff">Exit car mode</button>
+  </div>
+  <button type="button" class="car-note" id="carNote"><span class="car-big" id="carNoteBig">Note</span><span class="car-sub" id="carNoteSub">Tap, then speak</span></button>
+  <button type="button" class="car-play" id="carPlay"><span class="car-big" id="carPlayBig">Play</span></button>
+</div>
+{% endif %}
 
 {% if not public %}
 <dialog class="sheet" id="noteSheet" aria-labelledby="noteTitle">
@@ -127,7 +140,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if a.status == 'ready' %}<script src="/static/article.js?v=7"></script>
+{% if a.status == 'ready' %}<script src="/static/article.js?v=8"></script>
 {% elif a.status in ['queued', 'processing'] %}
 <script>
   (async function poll() {
