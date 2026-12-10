@@ -100,3 +100,4 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 2. **Remove a tag by right-click or long press.** Right-clicking a tag (or a long press on a phone) offers to remove it.
 3. **Add a tag from the article text.** Right-click (or long press) selected text in an article to add it as a tag.
 4. **Paste text, not just links.** On the Add screen, accept pasted text as well as URLs, for things like a LinkedIn post saved for future reference. The text becomes an article in the library (voiced and tagged like any other), with no source page to fetch.
+5. **Rename from the card.** On Home and Library cards, a pencil icon next to the bin (shown the same way: on rollover with a mouse, always on touch screens) lets the owner edit the article's title.
