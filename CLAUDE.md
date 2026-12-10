@@ -97,3 +97,6 @@ On one core, a 10-minute article takes about 8 minutes to voice.
 ## Backlog
 
 1. **Weekly summaries.** Each week, from Sunday to Sunday, gather the articles added into a newsletter-style summary: a short read on each one, summarised by Claude, with a link to listen to that article. Version 1 isn't an email. Instead, a link at the top of the UI leads to the weekly summaries. Ideally, a notification on the owner's phone says when a new summary is ready to read (web push to the installed app). Before building, decide how the summaries are made: calling Claude's API costs money, which goes against "no paid APIs".
+2. **Feed cards as an accordion.** Make each card on the Feed page open and close (like the Update log card). Also make the "Listen in your podcast app" card's title the same size as the other cards' titles.
+3. **Remove a tag by right-click or long press.** Right-clicking a tag (or a long press on a phone) offers to remove it.
+4. **Add a tag from the article text.** Right-click (or long press) selected text in an article to add it as a tag.
