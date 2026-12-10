@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Podcast feed · {{ app_name }}{% endblock %}
 {% block main %}
-<section class="card prose">
-  <h1>Listen in your podcast app</h1>
+<h1 class="sr">Feed</h1>
+<details class="card prose fold-card" id="podcast">
+  <summary><h2>Listen in your podcast app</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>Every finished article appears in a private podcast feed, with the text attached as a synced transcript. Use it for lock-screen controls, offline listening and a queue.</p>
   <ol>
     <li>Install <strong>AntennaPod</strong> (free) from the Play Store.</li>
@@ -16,10 +17,10 @@
     <button class="btn" type="button" onclick="copyText(document.getElementById('feed').value, 'Feed address copied')">Copy</button>
   </div>
   <p class="hint">Treat this address like a password: anyone with it can hear your library. It's marked so podcast directories won't list it.</p>
-</section>
+</details>
 
-<section class="card prose" id="topics">
-  <h2>Tag topics</h2>
+<details class="card prose fold-card" id="topics">
+  <summary><h2>Tag topics</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>New articles are tagged with the topics below that they're about, matched by meaning, plus names of companies, products and people they mention.</p>
   {% if applied is not none %}<p class="status good"><strong>Done.</strong> Added to {{ applied }} article{{ '' if applied == '1' else 's' }}.</p>{% endif %}
   <ul class="topic-list">
@@ -47,12 +48,12 @@
     <button class="btn" type="submit">Add</button>
   </form>
   <p class="hint">A new or reworded topic is checked against your older articles once, and you choose which ones get it. After that, new articles are checked automatically.</p>
-</section>
+</details>
 
 {% set all_tags = tags_in_order() %}
 {% set on_inactive = tag_tab == 'inactive' %}
-<section class="card prose" id="tags">
-  <h2>Tags in your library</h2>
+<details class="card prose fold-card" id="tags">
+  <summary><h2>Tags in your library</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>Active tags appear on your articles and in the library. Inactive tags are turned off: they're never added to any article automatically.</p>
   {% if untagged %}<p class="status good" role="status"><strong>“{{ untagged }}” is now inactive.</strong> Taken off {{ untagged_from }} article{{ '' if untagged_from == '1' else 's' }}, and it won't be added to any article again unless you reactivate it.</p>{% endif %}
   {% if retagged %}<p class="status good" role="status"><strong>“{{ retagged }}” is active again.</strong> {% if retagged_added == '0' %}No articles mention it enough to tag them, but new ones can get it.{% else %}Added to {{ retagged_added }} article{{ '' if retagged_added == '1' else 's' }} it fits.{% endif %}</p>{% endif %}
@@ -102,7 +103,7 @@
   <p class="hint">No inactive tags. Deactivate a tag to stop it being added to articles.</p>
   {% endif %}
   </div>
-</section>
+</details>
 <script>
   // Active / Inactive tabs: click, or the arrow keys once a tab has focus
   (() => {
@@ -128,8 +129,8 @@
   })();
 </script>
 
-<section class="card prose" id="voice">
-  <h2>Voices</h2>
+<details class="card prose fold-card" id="voice">
+  <summary><h2>Voices</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   {% if not speechify_on %}
   <p>Lewis reads every article, voiced on your own server or computer. To use Speechify's voices as well, add <code>SPEECHIFY_API_KEY</code> to the server's settings.</p>
   {% else %}
@@ -157,32 +158,32 @@
   </form>
   <p class="hint">Article text is sent to Speechify to be voiced. All the voices are AI-generated, and each article is labelled with the one that read it.</p>
   {% endif %}
-</section>
+</details>
 
-<section class="card prose" id="playback">
-  <h2>Playback</h2>
+<details class="card prose fold-card" id="playback">
+  <summary><h2>Playback</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>When an article finishes, carry straight on to the next one in the list you opened it from: the newest first, or your search, tag or Favourites. Articles you've already heard, and ones still being voiced, are skipped. It keeps going with your phone locked.</p>
   <form method="post" action="/settings/autoplay" class="theme-pick">
     <button class="btn {% if autoplay_on() %}primary{% endif %}" name="autoplay" value="on" type="submit" aria-pressed="{{ 'true' if autoplay_on() else 'false' }}">Autoplay on</button>
     <button class="btn {% if not autoplay_on() %}primary{% endif %}" name="autoplay" value="off" type="submit" aria-pressed="{{ 'false' if autoplay_on() else 'true' }}">Autoplay off</button>
   </form>
-</section>
+</details>
 
-<section class="card prose">
-  <h2>Appearance</h2>
+<details class="card prose fold-card" id="appearance">
+  <summary><h2>Appearance</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <form method="post" action="/settings/theme" class="theme-pick">
     {% for tid, (label, css, colour) in themes.items() %}
     <button class="btn {% if theme().id == tid %}primary{% endif %}" name="theme" value="{{ tid }}" type="submit"
       aria-pressed="{{ 'true' if theme().id == tid else 'false' }}">{{ label }}</button>
     {% endfor %}
   </form>
-</section>
+</details>
 
-<details class="card prose updates" id="updates">
+<details class="card prose fold-card updates" id="updates">
   <summary>
     <span class="updates-head"><h2>Update log</h2>
       <span class="updates-latest">Latest: {{ updates[0][1] }}, {{ updates[0][0]|isodate }}</span></span>
-    <svg class="updates-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
+    <svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
   </summary>
   <ol class="update-list">
     {% for day, title, text in updates %}
@@ -195,18 +196,41 @@
   </ol>
 </details>
 
-<section class="card prose" id="lab">
-  <h2>Lab</h2>
+<details class="card prose fold-card" id="lab">
+  <summary><h2>Lab</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>Experiments and rough prototypes. They may change, break or disappear.</p>
   <ul class="lab-list">
     {% for href, name, about in lab_experiments %}
     <li><a href="{{ href }}">{{ name }}</a><br><span class="hint">{{ about }}</span></li>
     {% endfor %}
   </ul>
-</section>
+</details>
 
-<section class="card prose">
-  <h2>About</h2>
+<details class="card prose fold-card" id="about">
+  <summary><h2>About</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <form method="post" action="/logout"><button class="btn ghost" type="submit">Log out on this device</button></form>
-</section>
+</details>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Feed cards open and close. Each remembers how you left it; a link to a
+  // card (such as /settings#voice) opens that one.
+  (() => {
+    const cards = [...document.querySelectorAll('details.fold-card')];
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('feedOpen') || '{}'); } catch {}
+    cards.forEach((c) => { if (saved[c.id]) c.open = true; });
+    const fromHash = () => {
+      const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      const card = target && target.closest('details.fold-card');
+      if (card) { card.open = true; card.scrollIntoView(); }
+    };
+    fromHash();
+    addEventListener('hashchange', fromHash);
+    cards.forEach((c) => c.addEventListener('toggle', () => {
+      saved[c.id] = c.open;
+      try { localStorage.setItem('feedOpen', JSON.stringify(saved)); } catch {}
+    }));
+  })();
+</script>
 {% endblock %}
