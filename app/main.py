@@ -472,6 +472,20 @@ def toggle_favourite(request: Request, article_id: str):
     return {"favourite": not a["favourite"]}
 
 
+@app.post("/a/{article_id}/title")
+async def rename(request: Request, article_id: str):
+    """Rename an article (the pencil on its card). The audio isn't remade, so
+    its spoken introduction keeps the old title."""
+    require_login(request)
+    article_or_404(article_id)
+    body = await request.json()
+    title = re.sub(r"\s+", " ", str(body.get("title", ""))).strip()[:300]
+    if not title:
+        raise HTTPException(400, "The title can't be empty")
+    db.update(article_id, title=title)
+    return {"title": title}
+
+
 @app.post("/a/{article_id}/keywords")
 async def set_keywords(request: Request, article_id: str):
     require_login(request)

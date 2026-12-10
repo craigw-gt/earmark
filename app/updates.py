@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Rename from the card",
+     "A pencil now sits beside the bin on Home and Library cards. Tap it to change an article's title. The audio isn't remade, so it still opens with the old title."),
     ("2026-12-10", "Paste text, not just links",
      "Paste the words of a post (a LinkedIn post, say) into the Add box and Earmark makes audio of it like any article. It tells text from links by itself, says which it found under the box, and has a switch for when it guesses wrong. The title comes from the text, and hashtags become tags."),
     ("2026-12-10", "Car mode",

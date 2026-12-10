@@ -2,7 +2,10 @@
   <div class="item-main">
     <div class="item-head">
       <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}</div>
+      <span class="item-tools">
+      <span class="item-edit" role="button" tabindex="0" aria-label="Rename {{ a.title or 'article' }}" title="Rename"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.2l2.6 2.6-8 8-3.3.7.7-3.3 8-8zM9.8 3.6l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
       <span class="item-del" role="button" tabindex="0" data-title="{{ a.title or 'this article' }}" aria-label="Delete {{ a.title or 'article' }}" title="Delete"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
+      </span>
     </div>
     <div class="item-meta">
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}

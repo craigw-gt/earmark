@@ -458,3 +458,19 @@ html.car-on, html.car-on body { overflow: hidden; }
 .paste-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 10px 0 0; font: 400 13px/1.4 var(--font-mono); }
 .paste-kind .link { color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; font-size: 14px; }
 .paste-kind[hidden], .paste-kind .link[hidden] { display: none; }
+
+/* ---------- Rename button on cards (beside the bin) ---------- */
+.item-tools { flex: none; display: flex; gap: 2px; margin: -6px -8px -6px 0; }
+.item-tools .item-del { margin: 0; }
+.item-edit { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px !important;
+  color: var(--color-slate); cursor: pointer; transition: opacity .15s, color .15s, background-color .15s; }
+.item-edit svg { width: 16px; height: 16px; }
+.item-edit:hover { background: #000; color: #fff; }
+.item:nth-child(5n+3) .item-edit { color: var(--color-smoke); }
+.item:nth-child(5n+3) .item-edit:hover { background: #fff; color: #000; }
+.item-edit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover: hover) {
+  .item-edit { opacity: 0; }
+  .item:hover .item-edit, .item-edit:focus-visible { opacity: 1; }
+}
+.rename-sheet textarea { min-height: 0; font: 500 20px/1.25 var(--font-sans); }

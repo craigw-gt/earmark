@@ -68,3 +68,65 @@ async function postJSON(url, body) {
     del(btn);
   }, true);
 })();
+
+// Rename button on library and home cards: a small sheet with the title to edit.
+(() => {
+  let sheet = null;
+  const open = (btn) => {
+    const card = btn.closest('.item');
+    if (!card) return;
+    const titleEl = card.querySelector('.item-title');
+    const star = titleEl.querySelector('.star');
+    const current = [...titleEl.childNodes].filter((n) => n !== star).map((n) => n.textContent).join('').trim();
+    if (!sheet) {
+      sheet = document.createElement('dialog');
+      sheet.className = 'sheet rename-sheet';
+      sheet.setAttribute('aria-labelledby', 'renameTitle');
+      sheet.innerHTML = `<form method="dialog">
+        <div class="sheet-head"><h2 id="renameTitle">Rename</h2><button type="button" class="link" data-cancel>Cancel</button></div>
+        <label class="sr" for="renameText">Title</label>
+        <textarea id="renameText" rows="2" maxlength="300" required></textarea>
+        <button type="submit" class="btn primary wide">Save title</button>
+      </form>`;
+      document.body.append(sheet);
+      sheet.querySelector('[data-cancel]').onclick = () => sheet.close();
+      sheet.querySelector('textarea').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sheet.querySelector('form').requestSubmit(); }
+      });
+    }
+    const box = sheet.querySelector('textarea');
+    box.value = current;
+    sheet.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const title = box.value.replace(/\s+/g, ' ').trim();
+      if (!title) { box.focus(); return; }
+      if (title === current) { sheet.close(); return; }
+      try {
+        const r = await postJSON(`/a/${card.dataset.id}/title`, { title });
+        if (!r) return;
+        titleEl.replaceChildren(...(star ? [star, document.createTextNode(' ')] : []), document.createTextNode(r.title));
+        card.querySelector('.item-del')?.setAttribute('data-title', r.title);
+        card.querySelector('.item-del')?.setAttribute('aria-label', `Delete ${r.title}`);
+        btn.setAttribute('aria-label', `Rename ${r.title}`);
+        sheet.close();
+        toast('Renamed');
+      } catch { toast("Couldn't rename. Try again."); }
+    };
+    sheet.onclose = () => btn.focus();
+    sheet.showModal();
+    box.focus();
+    box.select();
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.item-edit');
+    if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    open(btn);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const btn = e.target.closest?.('.item-edit');
+    if (!btn || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); e.stopPropagation();
+    open(btn);
+  }, true);
+})();

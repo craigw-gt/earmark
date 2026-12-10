@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/{{ t.css }}?v=50">
+  <link rel="stylesheet" href="/static/{{ t.css }}?v=51">
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
   {% block header %}
@@ -30,7 +30,7 @@
   {% endif %}{% endif %}
   <main>{% block main %}{% endblock %}</main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
   {% block scripts %}{% endblock %}
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 </body>

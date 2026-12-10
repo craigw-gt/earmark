@@ -477,3 +477,17 @@ html.car-on, html.car-on body { overflow: hidden; }
 .paste-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 8px 0 0; font: 700 13px/1.4 var(--body); color: var(--accent); }
 .paste-kind .link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
 .paste-kind[hidden], .paste-kind .link[hidden] { display: none; }
+
+/* ---------- Rename button on cards (beside the bin) ---------- */
+.item-tools { flex: none; display: flex; gap: 2px; margin: -5px -6px -5px 0; }
+.item-tools .item-del { margin: 0; }
+.item-edit { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--text-muted); cursor: pointer;
+  border: 2px solid transparent; transition: opacity .15s, color .15s, background-color .15s; }
+.item-edit svg { width: 16px; height: 16px; }
+.item-edit:hover { color: var(--on-accent); background: var(--accent); border-color: var(--text); }
+.item-edit:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; }
+@media (hover: hover) {
+  .item-edit { opacity: 0; }
+  .item:hover .item-edit, .item-edit:focus-visible { opacity: 1; }
+}
+.rename-sheet textarea { min-height: 0; font: 800 20px/1.25 var(--display); }
