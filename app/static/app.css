@@ -428,3 +428,18 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .fold-card[open] > summary { margin-bottom: var(--md); }
 .fold-card > summary h2 { flex: 1; }
 .fold-card > summary:hover .fold-chev { color: var(--primary); }
+.fold-card.closing .fold-chev { transform: none; }
+
+/* ---------- Update log: your own detail on an entry ---------- */
+.update-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.update-edit { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -4px -6px -4px 0; padding: 0;
+  background: none; border: 2px solid transparent; color: var(--text-muted); cursor: pointer; transition: opacity .15s; }
+.update-edit svg { width: 16px; height: 16px; }
+.update-edit:hover { color: var(--surface); background: var(--accent); border-color: var(--text); }
+.update-edit:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; opacity: 1; }
+@media (hover: hover) { .update-edit { opacity: 0; } .update-list li:hover .update-edit, .update-list li:focus-within .update-edit { opacity: 1; } }
+.prose .update-list .update-extra { margin-top: 8px; padding: 8px 10px; background: var(--surface-strong); font-size: 14px; white-space: pre-wrap; }
+.update-extra-label { font: 800 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-right: 4px; }
+.update-form { margin-top: 8px; }
+.update-form textarea { width: 100%; font: 15px/1.4 var(--body); padding: 8px 10px; border: var(--rule); background: var(--surface); color: var(--text); resize: vertical; }
+.update-form-btns { display: flex; gap: 8px; margin-top: 8px; }

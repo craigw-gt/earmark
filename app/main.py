@@ -123,6 +123,17 @@ def tags_in_order() -> list[tuple[str, int, bool]]:
 templates.env.globals["tags_in_order"] = tags_in_order
 from .updates import UPDATES  # noqa: E402
 templates.env.globals["updates"] = UPDATES
+
+
+def update_notes() -> dict[str, str]:
+    """The owner's own extra detail on Update log entries, keyed "date|title"."""
+    try:
+        return json.loads(db.get_setting("update_notes") or "{}")
+    except ValueError:
+        return {}
+
+
+templates.env.globals["update_notes"] = update_notes
 templates.env.globals["autoplay_on"] = lambda: db.get_setting("autoplay", "on") != "off"
 
 
@@ -362,6 +373,24 @@ def reactivate_tag(request: Request, name: str = Form(...)):
     require_login(request)
     added = tags.reactivate(name)
     return RedirectResponse(f"/settings?retagged={quote(name)}&added={added}#tags", status_code=303)
+
+
+@app.post("/updates/note")
+async def save_update_note(request: Request):
+    """Add, change or clear the owner's extra detail on an Update log entry."""
+    require_login(request)
+    body = await request.json()
+    key = str(body.get("key", ""))
+    if key not in {f"{d}|{t}" for d, t, _ in UPDATES}:
+        raise HTTPException(404, "No such update")
+    text = str(body.get("text", "")).strip()[:4000]
+    notes = update_notes()
+    if text:
+        notes[key] = text
+    else:
+        notes.pop(key, None)
+    db.put_setting("update_notes", json.dumps(notes))
+    return {"text": text}
 
 
 @app.post("/settings/autoplay")

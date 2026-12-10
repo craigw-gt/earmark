@@ -186,11 +186,16 @@
     <svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
   </summary>
   <ol class="update-list">
-    {% for day, title, text in updates %}
-    <li>
-      <time datetime="{{ day }}">{{ day|isodate }}</time>
+    {% set extra = update_notes() %}
+    {% for day, title, text in updates %}{% set key = day ~ '|' ~ title %}
+    <li data-key="{{ key }}">
+      <div class="update-top">
+        <time datetime="{{ day }}">{{ day|isodate }}</time>
+        <button type="button" class="update-edit" aria-label="Add your own detail to {{ title }}" title="Add detail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.2l2.6 2.6-8 8-3.3.7.7-3.3 8-8zM9.8 3.6l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+      </div>
       <h3>{{ title }}</h3>
       <p>{{ text }}</p>
+      <p class="update-extra"{% if not extra.get(key) %} hidden{% endif %}><span class="update-extra-label">Your note</span> <span class="update-extra-text">{{ extra.get(key, '') }}</span></p>
     </li>
     {% endfor %}
   </ol>
@@ -227,6 +232,68 @@
     };
     fromHash();
     addEventListener('hashchange', fromHash);
+    // Open and close smoothly: the card's height eases between its closed
+    // and open sizes, then the content is shown or hidden for real.
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    cards.forEach((c) => {
+      const head = c.querySelector(':scope > summary');
+      head.addEventListener('click', (e) => {
+        if (still.matches || !c.animate) return;
+        e.preventDefault();
+        const from = c.offsetHeight;
+        const opening = !c.open || c.classList.contains('closing');
+        c._anim?.cancel();
+        c.classList.toggle('closing', !opening);
+        c.open = true;
+        let to;
+        if (opening) {
+          to = c.offsetHeight;
+        } else {
+          const cs = getComputedStyle(c);
+          to = head.offsetHeight + ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+            .reduce((n, k) => n + parseFloat(cs[k]), 0);
+        }
+        c.style.overflow = 'hidden';
+        const anim = c._anim = c.animate({ height: [from + 'px', to + 'px'] },
+          { duration: Math.min(420, 180 + Math.abs(to - from) * 0.25), easing: 'cubic-bezier(.2,.8,.2,1)' });
+        anim.onfinish = () => {
+          if (!opening) c.open = false;
+          c.classList.remove('closing');
+          c.style.overflow = '';
+          c._anim = null;
+        };
+      });
+    });
+    // Update log: the pencil adds your own detail to an entry
+    document.querySelector('.update-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.update-edit');
+      if (!btn) return;
+      const li = btn.closest('li');
+      if (li.querySelector('.update-form')) { li.querySelector('textarea').focus(); return; }
+      const extra = li.querySelector('.update-extra'), shown = li.querySelector('.update-extra-text');
+      const form = document.createElement('form');
+      form.className = 'update-form';
+      form.innerHTML = '<label class="sr" for="ue-x">Your detail</label><textarea rows="3" placeholder="Add your own detail"></textarea>'
+        + '<div class="update-form-btns"><button class="btn small primary" type="submit">Save</button> <button class="btn ghost small" type="button">Cancel</button></div>';
+      const box = form.querySelector('textarea');
+      box.id = form.querySelector('label').htmlFor = 'ue-' + Math.random().toString(36).slice(2);
+      box.value = shown.textContent;
+      extra.hidden = true;
+      li.append(form);
+      box.focus();
+      const done = () => { form.remove(); extra.hidden = !shown.textContent; btn.focus(); };
+      form.querySelector('.ghost').onclick = done;
+      box.addEventListener('keydown', (k) => { if (k.key === 'Escape') done(); });
+      form.onsubmit = async (s) => {
+        s.preventDefault();
+        try {
+          const r = await postJSON('/updates/note', { key: li.dataset.key, text: box.value });
+          shown.textContent = r.text;
+          toast(r.text ? 'Saved' : 'Removed');
+          done();
+        } catch { toast("Couldn't save. Try again."); }
+      };
+    });
     cards.forEach((c) => c.addEventListener('toggle', () => {
       saved[c.id] = c.open;
       try { localStorage.setItem('feedOpen', JSON.stringify(saved)); } catch {}

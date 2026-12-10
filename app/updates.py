@@ -6,6 +6,10 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Your own notes on updates",
+     "Rest the pointer on an entry in this log (or look for the pencil on a phone) to add your own detail to it. It's saved and shown under that entry."),
+    ("2026-12-10", "Feed cards glide open",
+     "Feed cards now ease open and closed instead of appearing all at once."),
     ("2026-12-10", "Feed cards fold away",
      "Every card under Feed now opens and closes, and remembers how you left it. The podcast card's title is now the same size as the others."),
     ("2026-12-10", "Active and inactive tags",
