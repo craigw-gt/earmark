@@ -273,13 +273,14 @@ def share_target(request: Request, url: str = "", text: str = "", title: str = "
 
 
 @app.get("/library")
-def library(request: Request, q: str = "", kw: str = "", fav: int = 0):
+def library(request: Request, q: str = "", kw: str = "", fav: int = 0, unheard: int = 0):
     require_login(request)
-    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), ordered=True)
+    fav, unheard = bool(fav), bool(unheard) and not fav
+    items = db.search(q=q.strip(), keyword=kw, favourites=fav, unheard=unheard, ordered=True)
     return templates.TemplateResponse(
         request, "library.html",
-        {"items": items, "q": q, "kw": kw, "fav": fav, "keywords": tags_in_order(),
-         "draggable": not (q.strip() or kw or fav) and len(items) > 1},
+        {"items": items, "q": q, "kw": kw, "fav": fav, "unheard": unheard, "keywords": tags_in_order(),
+         "draggable": not (q.strip() or kw or fav or unheard) and len(items) > 1},
     )
 
 
@@ -502,6 +503,8 @@ def delete(request: Request, article_id: str):
     (config.AUDIO_DIR / f"{article_id}.mp3").unlink(missing_ok=True)
     db.delete(article_id)
     worker.helper_finished(article_id)
+    if "application/json" in request.headers.get("accept", ""):
+        return {"ok": True}  # the delete button on a card
     return RedirectResponse("/library", status_code=303)
 
 

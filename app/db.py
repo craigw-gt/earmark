@@ -166,7 +166,7 @@ def delete(article_id: str) -> None:
 
 
 def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int = 200,
-           ordered: bool = False) -> list[dict]:
+           ordered: bool = False, unheard: bool = False) -> list[dict]:
     """Articles, newest first, or in the owner's dragged order when ordered is set."""
     sql = ("SELECT *, (SELECT COUNT(*) FROM notes n WHERE n.article_id = articles.id) AS note_count"
            " FROM articles WHERE 1=1")
@@ -181,6 +181,8 @@ def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int 
         args.append(f'%"{keyword}"%')
     if favourites:
         sql += " AND favourite=1"
+    if unheard:  # not listened to the end (within 10 seconds, as on the cards)
+        sql += " AND NOT (position IS NOT NULL AND duration IS NOT NULL AND position >= duration - 10)"
     sql += " ORDER BY COALESCE(sort_key, added_at) DESC, added_at DESC LIMIT ?" if ordered else " ORDER BY added_at DESC LIMIT ?"
     args.append(limit)
     with db() as c:

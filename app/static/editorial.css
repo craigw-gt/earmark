@@ -377,3 +377,20 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .prose .update-list p { margin: 0; font-size: 15px; }
 .updates > summary h2 { margin: 0; }
 .prose .update-list { padding: 0; }
+
+/* ---------- Delete button on cards ---------- */
+.item-head { display: flex; align-items: flex-start; gap: 12px; }
+.item-head .item-title { flex: 1; min-width: 0; }
+.item-del { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: -6px -8px -6px 0;
+  border-radius: 999px; color: var(--color-slate); cursor: pointer; transition: opacity .15s, color .15s, background-color .15s; }
+.item-del svg { width: 17px; height: 17px; }
+.item-del:hover { background: #000; color: #fff; }
+.item:nth-child(5n+3) .item-del { color: var(--color-smoke); }
+.item:nth-child(5n+3) .item-del:hover { background: #fff; color: #000; }
+.item-del:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover: hover) {
+  .item-del { opacity: 0; }
+  .item:hover .item-del, .item-del:focus-visible { opacity: 1; }
+}
+.item.removing { overflow: hidden; height: 0 !important; padding-top: 0; padding-bottom: 0; margin-bottom: -16px; opacity: 0;
+  transition: height .28s ease, padding .28s ease, margin .28s ease, opacity .2s ease; }

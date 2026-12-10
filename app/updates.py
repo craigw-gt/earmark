@@ -6,6 +6,10 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Delete from the card",
+     "Rest the pointer on an article card on Home or in the Library and a bin appears beside the title. It asks first, then removes the article and its audio. On a phone the bin is always there."),
+    ("2026-12-10", "Unheard filter",
+     "A new Unheard button in the Library, next to All and Favourites, shows only articles you haven't finished, including ones you're part way through."),
     ("2026-12-09", "Update log",
      "This list, under Feed: what's new and what's changed, newest first."),
     ("2026-12-09", "Summaries at the top of articles",

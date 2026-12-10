@@ -5,16 +5,18 @@
   <input type="search" name="q" value="{{ q }}" placeholder="Search titles, text and keywords" aria-label="Search">
   {% if kw %}<input type="hidden" name="kw" value="{{ kw }}">{% endif %}
   <div class="filter-row">
-    <a class="pill {% if not fav %}on{% endif %}" href="/library?q={{ q|urlencode }}{% if kw %}&kw={{ kw|urlencode }}{% endif %}">All</a>
-    <a class="pill {% if fav %}on{% endif %}" href="/library?fav=1&q={{ q|urlencode }}{% if kw %}&kw={{ kw|urlencode }}{% endif %}"><span class="g">★ </span>Favourites</a>
-    {% if kw %}<a class="pill on" href="/library?q={{ q|urlencode }}{% if fav %}&fav=1{% endif %}">{{ kw }} ✕</a>{% endif %}
+    {% set kwq = ('&kw=' ~ kw|urlencode) if kw else '' %}
+    <a class="pill {% if not fav and not unheard %}on{% endif %}" href="/library?q={{ q|urlencode }}{{ kwq }}">All</a>
+    <a class="pill {% if unheard %}on{% endif %}" href="/library?unheard=1&q={{ q|urlencode }}{{ kwq }}">Unheard</a>
+    <a class="pill {% if fav %}on{% endif %}" href="/library?fav=1&q={{ q|urlencode }}{{ kwq }}"><span class="g">★ </span>Favourites</a>
+    {% if kw %}<a class="pill on" href="/library?q={{ q|urlencode }}{% if fav %}&fav=1{% endif %}{% if unheard %}&unheard=1{% endif %}">{{ kw }} ✕</a>{% endif %}
   </div>
 </form>
 
 {% if keywords and not kw %}
 <div class="tagfold">
   <div class="chips fold" id="tagList">
-    {% for k, n, pinned in keywords %}<a class="chip{% if pinned %} pinned{% endif %}" href="/library?kw={{ k|urlencode }}{% if fav %}&fav=1{% endif %}">{% if pinned %}<svg class="pin-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 1.4 14.6 5.4 13.2 6.1 10.9 8.4 10.6 11.6 9.4 12.8 6.6 10 2.8 13.8 2.2 13.8 2.2 13.2 6 9.4 3.2 6.6 4.4 5.4 7.6 5.1 9.9 2.8Z"/></svg><span class="sr">Pinned: </span>{% endif %}{{ k }} <small>{{ n }}</small></a>{% endfor %}
+    {% for k, n, pinned in keywords %}<a class="chip{% if pinned %} pinned{% endif %}" href="/library?kw={{ k|urlencode }}{% if fav %}&fav=1{% endif %}{% if unheard %}&unheard=1{% endif %}">{% if pinned %}<svg class="pin-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 1.4 14.6 5.4 13.2 6.1 10.9 8.4 10.6 11.6 9.4 12.8 6.6 10 2.8 13.8 2.2 13.8 2.2 13.2 6 9.4 3.2 6.6 4.4 5.4 7.6 5.1 9.9 2.8Z"/></svg><span class="sr">Pinned: </span>{% endif %}{{ k }} <small>{{ n }}</small></a>{% endfor %}
   </div>
   <button type="button" class="chev" id="tagMore" aria-controls="tagList" aria-expanded="false" hidden>
     <span class="chev-label">All {{ keywords|length }} tags</span>
@@ -25,7 +27,7 @@
 
 <div class="list{% if draggable %} sortable{% endif %}" data-poll="{{ items|selectattr('status','in',['queued','processing'])|list|length }}">
   {% for a in items %}{% include "_item.html" %}{% else %}
-  <p class="empty">{% if q or kw or fav %}Nothing matches that.{% else %}Nothing saved yet. <a href="/">Add your first article.</a>{% endif %}</p>
+  <p class="empty">{% if unheard and not (q or kw) %}You've heard everything. Nice.{% elif q or kw or fav or unheard %}Nothing matches that.{% else %}Nothing saved yet. <a href="/">Add your first article.</a>{% endif %}</p>
   {% endfor %}
 </div>
 {% endblock %}

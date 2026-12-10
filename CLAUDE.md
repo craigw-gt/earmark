@@ -57,7 +57,8 @@ Tags match regardless of capitals and keep their usual form (OpenAI, NVIDIA). `t
 
 - Paste one link or up to 25, one per line. They're queued and voiced in order, and each waiting article shows how many are ahead of it.
 - Android share-sheet adding.
-- A library with search (covering titles, text, keywords and notes), favourites and keyword filters.
+- A library with search (covering titles, text, keywords and notes), favourites and keyword filters, plus an **Unheard** filter (`unheard=1`): articles not yet listened to the end, part-heard ones included. Autoplay ignores it, since it skips finished articles anyway.
+- **Delete from the card.** Home and Library cards have a bin beside the title (`.item-del`, handled in `app.js`), shown on rollover with a mouse and always on touch screens. It asks first, then posts to `/a/{id}/delete` (which answers JSON when asked) and folds the card away.
 - **Listening progress on cards.** Finished articles (a saved place within 10 seconds of the end) show a "✓ Listened" badge; part-heard ones show "N% listened" and a thin progress bar along the card's bottom edge.
 - **Library tag list.** Wraps onto at most two lines, with a chevron button ("All N tags" / "Fewer tags") that expands and collapses it. Pinned tags come first, marked with a pin, then the rest by how many articles use them (`tags_in_order` in `main.py`).
 - **Tags in your library** (Feed, `id="tags"`). Every tag with its article count, a Pin button (setting `tag_pins`, a JSON list in pin order) and Remove, which asks first, then takes the tag off every article and records it in each one's `tags_removed`, so automatic tagging never puts it back.

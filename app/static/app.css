@@ -396,3 +396,18 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .prose .update-list p { margin: 0; font-size: 15px; }
 .updates > summary h2 { margin: 0; }
 .prose .update-list { padding: 0; }
+
+/* ---------- Delete button on cards ---------- */
+.item-head { display: flex; align-items: flex-start; gap: 10px; }
+.item-head .item-title { flex: 1; min-width: 0; }
+.item-del { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -5px -6px -5px 0;
+  color: var(--text-muted); cursor: pointer; border: 2px solid transparent; transition: opacity .15s, color .15s, background-color .15s; }
+.item-del svg { width: 17px; height: 17px; }
+.item-del:hover { color: var(--surface); background: var(--bad); border-color: var(--text); }
+.item-del:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; }
+@media (hover: hover) {
+  .item-del { opacity: 0; }
+  .item:hover .item-del, .item-del:focus-visible { opacity: 1; }
+}
+.item.removing { overflow: hidden; height: 0 !important; padding-top: 0; padding-bottom: 0; margin-bottom: -14px; opacity: 0; border-width: 0;
+  transition: height .28s ease, padding .28s ease, margin .28s ease, opacity .2s ease, border-width .28s; }

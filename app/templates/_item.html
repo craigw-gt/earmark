@@ -1,6 +1,9 @@
 <a class="item{% if draggable %} can-drag{% endif %}" href="/a/{{ a.id }}" data-id="{{ a.id }}">
   <div class="item-main">
-    <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}</div>
+    <div class="item-head">
+      <div class="item-title">{% if a.favourite %}<span class="star" aria-label="Favourite">★</span> {% endif %}{{ a.title or a.url }}</div>
+      <span class="item-del" role="button" tabindex="0" data-title="{{ a.title or 'this article' }}" aria-label="Delete {{ a.title or 'article' }}" title="Delete"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
+    </div>
     <div class="item-meta">
       {% if a.site %}<span>{{ a.site }}</span>{% endif %}
       {% if a.status == 'ready' %}<span>{{ a.duration|duration }}</span><span class="voice">AI voice: {{ voice_label(a.voice) }}</span>{% if a.position and a.duration %}{% if a.position >= a.duration - 10 %}<span class="listened done"><span aria-hidden="true">✓ </span>Listened</span>{% elif a.position > 5 %}{% set pct = [[(a.position / a.duration * 100)|round|int, 1]|max, 99]|min %}<span class="listened part">{{ pct }}% listened</span>{% endif %}{% endif %}
