@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Speechify allowance corrected",
+     "Speechify's free plan now gives 50,000 characters a month, not 333,000, so Feed shows the right figure and Lewis takes over just before it runs out."),
     ("2026-12-10", "Rename from the card",
      "A pencil now sits beside the bin on Home and Library cards. Tap it to change an article's title. The audio isn't remade, so it still opens with the old title."),
     ("2026-12-10", "Paste text, not just links",
