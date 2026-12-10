@@ -297,12 +297,13 @@ def _speak(text: str, voice: str) -> dict:
 def _units(article: dict) -> list[tuple]:
     """(paragraph, sentence, text, pause after) for the intro and every sentence.
     Sentences too long for one request are split at spaces."""
-    out = [(-1, 0, tts.intro_line(article), tts.PAUSE_PARAGRAPH)]
+    intro = tts.intro_line(article)
+    out = [(-1, 0, intro, tts.PAUSE_PARAGRAPH)] if intro else []
     for pi, para in enumerate(article["paragraphs"]):
         for si, sentence in enumerate(para):
             pause = tts.PAUSE_SENTENCE if si < len(para) - 1 else tts.PAUSE_PARAGRAPH
             pieces, cur = [], ""
-            for word in sentence.split():
+            for word in tts.spoken(sentence).split():
                 if cur and len(cur) + 1 + len(word) > MAX_CHARS:
                     pieces.append(cur)
                     cur = word

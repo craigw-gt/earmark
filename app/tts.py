@@ -1,4 +1,6 @@
 """Turn article text into an MP3 plus per-sentence timings, using Kokoro."""
+import re
+import unicodedata
 import os
 import subprocess
 import threading
@@ -41,7 +43,18 @@ def engine():
         return _kokoro
 
 
+def spoken(text: str) -> str:
+    """The words to say aloud: without emoji, arrows and other symbols, which
+    voices either read out ("backhand index pointing down") or stumble over."""
+    text = "".join(c for c in text if not (unicodedata.category(c) in ("So", "Sk", "Cs", "Co")
+                                            or c in "\u200d\ufe0f\ufe0e"
+                                            or 0x2190 <= ord(c) <= 0x21FF or 0x27F0 <= ord(c) <= 0x27FF
+                                            or 0x2900 <= ord(c) <= 0x297F or 0x2B00 <= ord(c) <= 0x2BFF))
+    return re.sub(r"\s+", " ", text).strip() or "."
+
+
 def _speak(text: str) -> np.ndarray:
+    text = spoken(text)
     eng = engine()
     with _phoneme_lock:
         phonemes = eng.tokenizer.phonemize(text, config.VOICE_LANG)
@@ -77,6 +90,12 @@ def encoder(article: dict, path: Path) -> subprocess.Popen:
 
 def intro_line(article: dict) -> str:
     parts = [article["title"].rstrip(".") + "."]
+    if article.get("source") == "text":
+        # Pasted in: there's no site or author to name, and when the title is
+        # the opening sentence itself, saying it first would say it twice.
+        norm = lambda t: re.sub(r"\W+", " ", spoken(t)).strip().lower()
+        first = (article.get("paragraphs") or [[""]])[0][0] if article.get("paragraphs") else ""
+        return "" if first and norm(first).startswith(norm(article["title"])) else parts[0]
     if article.get("author") and article.get("site"):
         parts.append(f"By {article['author']}, for {article['site']}.")
     elif article.get("site"):
@@ -103,7 +122,8 @@ def render(article: dict, out_path: Path, on_progress=None) -> tuple[list[dict],
         clock += len(audio) / SAMPLE_RATE
 
     # (paragraph, sentence, text, pause after). p = -1 marks the spoken intro.
-    jobs = [(-1, 0, intro_line(article), PAUSE_PARAGRAPH)]
+    intro = intro_line(article)
+    jobs = [(-1, 0, intro, PAUSE_PARAGRAPH)] if intro else []
     for pi, para in enumerate(paragraphs):
         for si, sentence in enumerate(para):
             jobs.append((pi, si, sentence, PAUSE_SENTENCE if si < len(para) - 1 else PAUSE_PARAGRAPH))

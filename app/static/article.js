@@ -185,7 +185,7 @@
         `[${fmt(n.at)}] ${n.text}${n.quote ? `\n  (at: "${n.quote}")` : ''}`).join('\n\n')
     : '';
   const articleText = () => {
-    const head = [data.title, data.site ? `Source: ${data.site}` : null, `Link: ${data.url}`].filter(Boolean).join('\n');
+    const head = [data.title, data.site ? `Source: ${data.site}` : null, data.url ? `Link: ${data.url}` : null].filter(Boolean).join('\n');
     return `${head}\n\n${data.paragraphs.map((p) => p.join(' ')).join('\n\n')}${notesText()}`;
   };
 

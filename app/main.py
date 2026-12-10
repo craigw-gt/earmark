@@ -1,6 +1,7 @@
 """Web app: routes for the library, article pages, sharing and the podcast feed."""
 import hmac
 import json
+import re
 import logging
 import secrets
 import time
@@ -187,6 +188,28 @@ def add_url(url: str, lewis: bool = False) -> str:
     return article_id
 
 
+def add_text(text: str, lewis: bool = False) -> str:
+    """Save pasted writing as an article. Its hashtags become its first tags,
+    in the library's usual form where the tag already exists; inactive ones
+    are left out. The title is made from the text once it's queued."""
+    info = extract.pasted(text)
+    known = {re.sub(r"\W", "", k.lower()): k for k, _ in db.all_keywords()}
+    off = {re.sub(r"\W", "", t.lower()) for t in tags.inactive()}
+    keywords: list[str] = []
+    for h in info["hashtags"]:
+        key = re.sub(r"\W", "", h.lower())
+        if key in off or key in {re.sub(r"\W", "", k.lower()) for k in keywords}:
+            continue
+        keywords.append(known.get(key, h))
+    first = " ".join(info["paragraphs"][0]) if info["paragraphs"] else "Pasted text"
+    words = first.split()
+    title = " ".join(words[:10]) + ("…" if len(words) > 10 else "")  # until the real one is made
+    article_id = db.create_text(info["paragraphs"], title, keywords[:4], info["word_count"],
+                                voice_pref="lewis" if lewis else None)
+    worker.enqueue(article_id)
+    return article_id
+
+
 def share_url(article: dict) -> str | None:
     return f"{config.BASE_URL}/s/{article['share_token']}" if article.get("share_token") else None
 
@@ -259,12 +282,20 @@ MAX_BATCH = 25
 
 
 @app.post("/add")
-def add(request: Request, url: str = Form(...), lewis: str = Form("")):
+def add(request: Request, url: str = Form(...), lewis: str = Form(""), kind: str = Form("auto")):
+    """The Add box takes links (one or several) or pasted writing. Earmark
+    decides which (see extract.paste_kind); the switch under the box can
+    overrule it."""
     require_login(request)
     lewis_on = lewis == "1"
     found = extract.find_urls(url)
+    as_text = kind == "text" or (kind != "links" and extract.paste_kind(url) == "text")
+    if as_text:
+        if len(extract.pasted(url)["paragraphs"]) == 0:
+            return RedirectResponse("/?error=There's+no+text+there+to+read.", status_code=303)
+        return RedirectResponse(f"/a/{add_text(url, lewis_on)}", status_code=303)
     if not found:
-        return RedirectResponse("/?error=That+doesn't+look+like+a+link.", status_code=303)
+        return RedirectResponse("/?error=That+doesn't+look+like+a+link,+or+enough+text+to+read.", status_code=303)
     if len(found) == 1:
         return RedirectResponse(f"/a/{add_url(found[0], lewis_on)}", status_code=303)
     skipped = max(0, len(found) - MAX_BATCH)
@@ -277,6 +308,8 @@ def add(request: Request, url: str = Form(...), lewis: str = Form("")):
 def share_target(request: Request, url: str = "", text: str = "", title: str = ""):
     """Android's share sheet lands here (see manifest share_target)."""
     require_login(request)
+    if extract.paste_kind(text) == "text":  # a post's words, not just its link
+        return RedirectResponse(f"/a/{add_text(text)}?shared=1", status_code=303)
     found = extract.find_url(url) or extract.find_url(text) or extract.find_url(title)
     if not found:
         return RedirectResponse("/?error=No+link+found+in+what+was+shared.", status_code=303)
@@ -868,12 +901,13 @@ def feed(token: str):
     for a in items:
         size = (config.AUDIO_DIR / f"{a['id']}.mp3").stat().st_size if (config.AUDIO_DIR / f"{a['id']}.mp3").exists() else 0
         summary = " ".join(a["paragraphs"][0]) if a["paragraphs"] else ""
-        desc = f"{a.get('site') or ''}. {summary}\n\nOriginal: {a['url']}"
+        desc = f"{a.get('site') or ''}. {summary}" + (f"\n\nOriginal: {a['url']}" if a["url"] else "")
+        link = a["url"] or f"{config.BASE_URL}/a/{a['id']}"  # pasted text has no page of its own
         out += [
             "<item>",
             f"<title>{escape(a['title'] or 'Untitled')}</title>",
             f"<guid isPermaLink=\"false\">{a['id']}</guid>",
-            f"<link>{escape(a['url'])}</link>",
+            f"<link>{escape(link)}</link>",
             f"<pubDate>{format_datetime(datetime.fromtimestamp(a['added_at'], tz=timezone.utc))}</pubDate>",
             f"<description>{escape(desc)}</description>",
             f'<enclosure url="{base}/audio/{a["id"]}.mp3" length="{size}" type="audio/mpeg"/>',

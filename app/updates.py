@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Paste text, not just links",
+     "Paste the words of a post (a LinkedIn post, say) into the Add box and Earmark makes audio of it like any article. It tells text from links by itself, says which it found under the box, and has a switch for when it guesses wrong. The title comes from the text, and hashtags become tags."),
     ("2026-12-10", "Car mode",
      "Tap Car mode under the player and the screen becomes two big buttons: Note and Play/Pause. Tap Note, speak, and it saves after a short pause (or tap again), with a sound and a buzz so you don't need to look. The screen stays on until you exit."),
     ("2026-12-10", "Your own notes on updates",

@@ -13,7 +13,7 @@
     <p class="kicker">{{ a.site or '' }}{% if a.published %} · {{ a.published|published }}{% endif %}{% if a.status == 'ready' %} · {{ a.duration|duration }} listen · AI voice: {{ voice_label(a.voice) }}{% endif %}</p>
     <h1>{% if a.title %}{{ a.title }}{% elif a.status == 'failed' %}{{ a.url|truncate(70) }}{% else %}Fetching article…{% endif %}</h1>
     {% if a.author %}<p class="byline">By {{ a.author }}</p>{% endif %}
-    <p><a class="source" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Open original<span class="g"> ↗</span></a></p>
+    {% if a.url %}<p><a class="source" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Open original<span class="g"> ↗</span></a></p>{% endif %}
   </header>
 
   {% if a.status in ['queued', 'processing'] %}
@@ -78,7 +78,7 @@
   {% endif %}
 
   <div class="transcript" id="transcript">
-    <p class="intro"><span class="s" data-i="0">{{ intro }}</span></p>
+    {% if intro %}<p class="intro"><span class="s" data-i="0">{{ intro }}</span></p>{% endif %}
     {% for para in a.paragraphs %}{% set pi = loop.index0 %}
     <p>{% for s in para %}<span class="s" data-p="{{ pi }}" data-s="{{ loop.index0 }}">{{ s }}</span> {% endfor %}</p>
     {% endfor %}
@@ -140,7 +140,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if a.status == 'ready' %}<script src="/static/article.js?v=8"></script>
+{% if a.status == 'ready' %}<script src="/static/article.js?v=9"></script>
 {% elif a.status in ['queued', 'processing'] %}
 <script>
   (async function poll() {

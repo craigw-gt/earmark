@@ -41,8 +41,10 @@
     <span class="jack">AUDIO OUT<i></i></span>
   </div>
   <form method="post" action="/add" class="paste">
-    <label class="sr" for="url">Article link</label>
-    <textarea id="url" name="url" rows="3" placeholder="Paste an article link, or several, one per line" required autocomplete="off" inputmode="url"></textarea>
+    <label class="sr" for="url">Article link or text</label>
+    <textarea id="url" name="url" rows="3" placeholder="Paste an article link (or several, one per line), or the text of a post" required autocomplete="off"></textarea>
+    <input type="hidden" name="kind" id="kind" value="auto">
+    <p class="paste-kind" id="pasteKind" aria-live="polite" hidden><span id="pasteKindText"></span> <button type="button" class="link" id="kindSwitch"></button></p>
     {% if offer_lewis %}
     <label class="voice-pick"><input type="checkbox" name="lewis" value="1"> <span><strong>Read by Lewis</strong> instead of a Speechify voice, to save your monthly allowance. Handy for articles you're keeping for reference.</span></label>
     {% endif %}
@@ -72,6 +74,40 @@
       box.value = box.value.trim() ? box.value.trim() + '\n' + t : t; }
     catch { toast('Clipboard blocked. Long-press the box and paste.'); }
   });
+  // Links or text? Say which, as you paste, with a switch for when it's wrong.
+  // (The same rule as the server: 30 words or more once links are taken out is text.)
+  (() => {
+    const box = document.getElementById('url'), kind = document.getElementById('kind');
+    const line = document.getElementById('pasteKind'), say = document.getElementById('pasteKindText');
+    const flip = document.getElementById('kindSwitch');
+    const LINK = /https?:\/\/[^\s<>"']+/gi, BARE = /\b(?:www\.|lnkd\.in\/|bit\.ly\/)\S+/gi;
+    const guess = (t) => {
+      const words = (t.replace(LINK, ' ').replace(BARE, ' ').match(/[A-Za-z0-9’']+/g) || []).length;
+      const links = new Set((t.match(LINK) || []).map((u) => u.replace(/[.,);\]]+$/, ''))).size;
+      return { words, links, auto: words >= 30 ? 'text' : links ? 'links' : '' };
+    };
+    let forced = '';
+    const show = () => {
+      const g = guess(box.value);
+      if (!g.auto && !forced) { line.hidden = true; kind.value = 'auto'; return; }
+      const as = forced || g.auto;
+      kind.value = forced || 'auto';
+      line.hidden = false;
+      say.textContent = as === 'text'
+        ? `Text, ${g.words} word${g.words === 1 ? '' : 's'}. Earmark will make audio of it as an article.`
+        : `${g.links} link${g.links === 1 ? '' : 's'} found.`;
+      flip.textContent = as === 'text' ? (g.links ? 'Use the link instead' : '') : (g.words >= 3 ? 'Save as text instead' : '');
+      flip.hidden = !flip.textContent;
+    };
+    flip.addEventListener('click', () => {
+      const g = guess(box.value);
+      forced = (forced || g.auto) === 'text' ? 'links' : 'text';
+      show();
+    });
+    box.addEventListener('input', () => { forced = ''; show(); });
+    document.getElementById('pasteBtn').addEventListener('click', () => setTimeout(show, 50));
+    show();
+  })();
   try { sessionStorage.setItem('playlist', ''); } catch {}
   if (location.search.includes('added=')) history.replaceState(null, '', '/');
   if (Number(document.querySelector('.list')?.dataset.poll || 0) > 0) setTimeout(() => location.reload(), 8000);

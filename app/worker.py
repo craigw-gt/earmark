@@ -82,6 +82,8 @@ def helper_claim() -> dict | None:
                 continue  # the helper couldn't do this one, so the server will
             if speechify_on and not _wants_lewis(article_id):
                 continue  # the server will voice this one with Speechify
+            if _is_text(article_id):
+                continue  # pasted text: the server voices it (there's no page for the helper to fetch)
             _waiting.remove(article_id)
             article = db.get(article_id)
             if not article or article["status"] == "ready":
@@ -121,13 +123,19 @@ def _next_for_server() -> str | None:
     speechify_on = speechify.usable()
     with _lock:
         for article_id in list(_waiting):
-            if (speechify_on and not _wants_lewis(article_id)) or not online or article_id in _helper["skip"]:
+            if ((speechify_on and not _wants_lewis(article_id)) or not online or article_id in _helper["skip"]
+                    or _is_text(article_id)):
                 _waiting.remove(article_id)
                 return article_id
     return None
 
 
 # ---------- voicing on the server ----------
+
+def _is_text(article_id: str) -> bool:
+    a = db.get(article_id)
+    return bool(a and a.get("source") == "text")
+
 
 def _wants_lewis(article_id: str) -> bool:
     """Lewis reads this one: Speechify couldn't, or the owner chose Lewis when adding it."""
@@ -140,7 +148,7 @@ def _wants_lewis(article_id: str) -> bool:
 def _for_lewis(article_id: str) -> bool:
     """Speechify can't take this one. If the helper's there, hand it over
     (it's faster) and return True; otherwise the server reads it with Lewis."""
-    if not helper_online() or article_id in _helper["skip"]:
+    if not helper_online() or article_id in _helper["skip"] or _is_text(article_id):
         return False
     _lewis.add(article_id)
     db.update(article_id, status="queued", progress=0)
@@ -156,9 +164,15 @@ def process(article_id: str) -> None:
     _engine[article_id] = "Speechify" if use_speechify else "Lewis"
     db.update(article_id, status="processing", progress=0, error=None, helper_token=None, helper_at=None)
     try:
-        html = extract.fetch(article["url"])
-        info = extract.extract(html, article["url"])
-        db.update(article_id, **info)
+        if article.get("source") == "text":
+            # Pasted in: nothing to fetch. Make a title from the text first,
+            # since the audio opens by reading it.
+            info = {"title": tags.make_title(article) or article["title"]}
+            db.update(article_id, **info)
+        else:
+            html = extract.fetch(article["url"])
+            info = extract.extract(html, article["url"])
+            db.update(article_id, **info)
         tags.tag_later(article_id)  # picked in the background, so voicing isn't held up
         article = db.get(article_id)
 

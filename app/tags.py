@@ -299,7 +299,9 @@ def tag_article(article_id: str) -> list[str] | None:
         new = suggest(article, vecs, library_tags())
     auto_before = {t.lower() for t in json.loads(article.get("tags_auto") or "[]")}
     by_hand = [t for t in article["keywords"] if article.get("tags_auto") is not None and t.lower() not in auto_before]
-    merged = new + [t for t in by_hand if t.lower() not in {x.lower() for x in new}]
+    one = lambda t: re.sub(r"s$", "", t.lower())  # "portfolio" and "portfolios" are one tag
+    new = [t for t in new if one(t) not in {one(h) for h in by_hand}]
+    merged = new + by_hand
     db.update(article_id, keywords=merged, tags_auto=json.dumps(new))
     log.info("tags for %s: %s", article_id, merged)
     return merged
@@ -409,6 +411,73 @@ def _later(job) -> None:
 def tag_later(article_id: str) -> None:
     """Tag and summarise an article in the background."""
     _later(("tag", article_id))
+
+
+# ---------- titles for pasted text ----------
+# Pasted text has no headline, so make one from the text itself: the short
+# sentence (or opening clause) closest in meaning to the whole piece, with a
+# nudge towards the opening, where posts usually put their hook. Like the
+# summary, it's the writer's own words, picked offline for free.
+
+def _tidy_title(t: str) -> str:
+    from .tts import spoken
+    t = spoken(t).strip(" -–:;,")
+    lead = re.match(r"^[^:]{1,22}:\s+(.+)$", t)   # "Hot take: ..." -> the take itself
+    if lead and len(lead.group(1).split()) >= 4:
+        t = lead.group(1)
+    t = re.sub(r"[.:;,]+$", "", t)
+    return t[:1].upper() + t[1:]
+
+
+def make_title(article: dict) -> str | None:
+    paras = article.get("paragraphs") or []
+    cands: list[tuple[int, str]] = []
+    order = 0
+    for para in paras:
+        for sent in para:
+            words = sent.split()
+            if 3 <= len(words) <= 14:
+                cands.append((order, sent))
+            elif len(words) > 14:
+                clause = re.split(r"(?<=\w)[,;:\u2013\u2014](?=\s)|\s[-\u2013\u2014]\s", sent)[0]
+                if 4 <= len(clause.split()) <= 14:
+                    cands.append((order, clause))
+            order += 1
+    cands = [(i, t) for i, t in cands if sum(ch.isalpha() for ch in t) > len(t) * 0.6]
+    if not cands:
+        first = " ".join(paras[0]) if paras and paras[0] else ""
+        words = first.split()
+        return _tidy_title(" ".join(words[:10]) + ("…" if len(words) > 10 else "")) if words else None
+    everything = [t for para in paras for t in para][:200]
+    with _lock:
+        whole = _embed([t.translate(APOSTROPHE) for t in everything])
+        emb = _embed([t.translate(APOSTROPHE) for _, t in cands])
+    centre = whole.mean(axis=0)
+    centre /= np.linalg.norm(centre) or 1
+    total = max(order, 1)
+    # The words the piece keeps coming back to (portfolio, portfolios...)
+    from wordfreq import zipf_frequency
+    counts: dict[str, int] = {}
+    for t in everything:
+        for w in re.findall(r"[a-z]{4,}", t.lower()):
+            stem = w[:-1] if w.endswith("s") else w
+            if zipf_frequency(w, "en") < 5.2:
+                counts[stem] = counts.get(stem, 0) + 1
+    key = {w for w, n in sorted(counts.items(), key=lambda x: -x[1])[:3] if n >= 2}
+    best, best_t = -9.0, None
+    for k, (i, t) in enumerate(cands):
+        score = float(emb[k] @ centre) + 0.08 * (1 - i / total)  # the hook usually comes first
+        if i == 0:
+            score += 0.04
+        if LEADS_BACK.match(t):
+            score -= 0.06       # "This is why..." leans on what came before
+        if key & {(w[:-1] if w.endswith("s") else w) for w in re.findall(r"[a-z]{4,}", t.lower())}:
+            score += 0.05       # mentions what the piece keeps coming back to
+        if len(t.split()) <= 4:
+            score -= 0.03       # very short lines rarely say what it's about
+        if score > best:
+            best, best_t = score, t
+    return _tidy_title(best_t)
 
 
 # ---------- inactive tags ----------

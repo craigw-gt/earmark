@@ -472,3 +472,8 @@ html.car-on, html.car-on body { overflow: hidden; }
 @keyframes car-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .car[data-state=listening] .car-big { animation: none; } }
 .car button:focus-visible { outline: 4px solid var(--bg); outline-offset: -8px; }
+
+/* ---------- Add: links or text ---------- */
+.paste-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 8px 0 0; font: 700 13px/1.4 var(--body); color: var(--accent); }
+.paste-kind .link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.paste-kind[hidden], .paste-kind .link[hidden] { display: none; }

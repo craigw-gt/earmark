@@ -45,6 +45,78 @@ def find_url(text: str) -> str | None:
     return m.group(0).rstrip(".,);]") if m else None
 
 
+# ---------- pasted text (a LinkedIn post, say) rather than a link ----------
+
+TEXT_WORDS = 30  # this many words left once the links are taken out counts as text
+BARE_LINK_RE = re.compile(r"\b(?:www\.|lnkd\.in/|bit\.ly/)\S+", re.I)
+HASHTAG_RE = re.compile(r"(?:\bhashtag)?#([A-Za-z][\w-]*)")
+NOISE_RE = re.compile(r"^(?:…|\.\.\.)?\s*(?:see more|more|see translation|show translation|like|comment|repost|send|share|follow|edited)$", re.I)
+BULLET_RE = re.compile(r"^[\s•·▪▫◦‣⁃\-–*>→➡️✅✔️☑️👉🔹🔸📌⭐️]+")
+
+
+def _words_without_links(text: str) -> int:
+    text = BARE_LINK_RE.sub(" ", URL_RE.sub(" ", text or ""))
+    return len(re.findall(r"[A-Za-z0-9’']+", text))
+
+
+def paste_kind(text: str) -> str:
+    """'text' when what was pasted is mostly writing (30 words or more once
+    any links are taken out), 'links' when it has links and little else, and
+    '' when it's neither."""
+    if _words_without_links(text) >= TEXT_WORDS:
+        return "text"
+    return "links" if find_urls(text) else ""
+
+
+def _hashtag_words(tag: str) -> str:
+    """#UserResearch -> "user research"; #AI -> "AI"; #design_systems -> "design systems"."""
+    tag = tag.replace("_", " ").replace("-", " ")
+    # Split before a capitalised word (UserResearch, UXDesign), not before a
+    # run of capitals (OpenAI), and keep names with capitals inside (iOS).
+    tag = re.sub(r"(?<=[a-z0-9])(?=[A-Z][a-z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", tag)
+
+    def form(w: str) -> str:
+        if (w.isupper() and len(w) > 1) or any(c.isupper() for c in w[1:]):
+            return w
+        return w.lower()
+    return " ".join(form(w) for w in tag.split())
+
+
+def pasted(text: str) -> dict:
+    """Turn pasted writing into an article: one paragraph per line (posts use
+    lots of short lines), without links, leftover buttons ("…see more") or
+    hashtag blocks. Hashtags come back separately, to become tags."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
+    hashtags: list[str] = []
+
+    def keep_tag(m) -> str:
+        words = _hashtag_words(m.group(1))
+        if words.lower() not in {h.lower() for h in hashtags}:
+            hashtags.append(words)
+        return words
+
+    paragraphs = []
+    for line in text.split("\n"):
+        had_link = bool(URL_RE.search(line) or BARE_LINK_RE.search(line))
+        line = BARE_LINK_RE.sub(" ", URL_RE.sub(" ", line))
+        if HASHTAG_RE.sub("", line).strip(" ,.·|") == "" and HASHTAG_RE.search(line):
+            for m in HASHTAG_RE.finditer(line):  # a line of nothing but hashtags: tags only
+                keep_tag(m)
+            continue
+        line = HASHTAG_RE.sub(keep_tag, line)
+        line = BULLET_RE.sub("", line)
+        line = re.sub(r"\s+", " ", line).strip()
+        if not re.search(r"[A-Za-z0-9]", line) or NOISE_RE.match(line):
+            continue
+        if had_link and line.endswith(":") and len(line.split()) <= 8:
+            continue  # "Read the full guide:" pointed at the link we took out
+        sentences = split_sentences(line)
+        if sentences:
+            paragraphs.append(sentences)
+    words = sum(len(s.split()) for p in paragraphs for s in p)
+    return {"paragraphs": paragraphs, "hashtags": hashtags, "word_count": words}
+
+
 def fetch(url: str) -> str:
     try:
         with httpx.Client(headers=HEADERS, follow_redirects=True, timeout=25) as client:

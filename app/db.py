@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS articles (
     tags_removed TEXT,         -- JSON: tags the owner removed or turned down, never re-added
     voice_pref  TEXT,          -- 'lewis' when the owner asked for Lewis when adding it
     sort_key    REAL,          -- the owner's dragged order (higher is nearer the top); NULL means added_at
-    summary     TEXT           -- JSON [[paragraph, sentence], ...]: the article's own sentences that sum it up
+    summary     TEXT,          -- JSON [[paragraph, sentence], ...]: the article's own sentences that sum it up
+    source      TEXT           -- 'text' when pasted in as text (url is then empty), NULL for a web page
 );
 CREATE INDEX IF NOT EXISTS idx_articles_added ON articles(added_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -75,7 +76,7 @@ def init() -> None:
         c.executescript(SCHEMA)
         cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
         for name, kind in (("helper_token", "TEXT"), ("helper_at", "REAL"), ("position", "REAL"), ("position_at", "REAL"),
-                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT"), ("sort_key", "REAL"), ("summary", "TEXT")):
+                           ("voice", "TEXT"), ("vectors", "BLOB"), ("tags_auto", "TEXT"), ("tags_removed", "TEXT"), ("voice_pref", "TEXT"), ("sort_key", "REAL"), ("summary", "TEXT"), ("source", "TEXT")):
             if name not in cols:  # databases made before the helper existed
                 c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
@@ -145,6 +146,21 @@ def create(url: str, voice_pref: str | None = None) -> str:
         c.execute(
             "INSERT INTO articles(id, url, added_at, status, voice_pref) VALUES(?, ?, ?, 'queued', ?)",
             (article_id, url, time.time(), voice_pref),
+        )
+    return article_id
+
+
+def create_text(paragraphs: list, title: str, keywords: list[str], word_count: int,
+                voice_pref: str | None = None) -> str:
+    """An article pasted in as text: there's no page to fetch, so it goes
+    straight to voicing. Its hashtags are its first tags (kept like tags
+    added by hand)."""
+    article_id = new_id()
+    with db() as c:
+        c.execute(
+            "INSERT INTO articles(id, url, title, site, added_at, status, voice_pref, source, paragraphs, keywords,"
+            " tags_auto, word_count) VALUES(?, '', ?, 'Pasted text', ?, 'queued', ?, 'text', ?, ?, '[]', ?)",
+            (article_id, title, time.time(), voice_pref, json.dumps(paragraphs), json.dumps(keywords), word_count),
         )
     return article_id
 
