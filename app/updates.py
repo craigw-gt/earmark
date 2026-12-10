@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-10", "Progress fills the card",
+     "Instead of a thin bar along the bottom, the part of an article you've heard now tints the card's background from the left: pale blue in Deconstructivist, pale yellow in Editorial."),
     ("2026-12-10", "Delete from the card",
      "Rest the pointer on an article card on Home or in the Library and a bin appears beside the title. It asks first, then removes the article and its audio. On a phone the bin is always there."),
     ("2026-12-10", "Unheard filter",

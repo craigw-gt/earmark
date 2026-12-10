@@ -322,11 +322,6 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 .item:nth-child(5n+3) .item-meta .listened.done { background: var(--color-mint-chip); color: #000; }
 .item-meta .listened.part { color: #000; font-weight: 600; }
 .item:nth-child(5n+3) .item-meta .listened.part { color: #fff; }
-.item .progress { position: absolute; left: 0; bottom: 0; height: 6px; width: 100%; background: var(--color-mist-gray); pointer-events: none;
-  border-radius: 0 0 var(--r-card) var(--r-card); overflow: hidden; }
-.item .progress::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: #000; }
-.item:nth-child(5n+3) .progress { background: var(--color-graphite); }
-.item:nth-child(5n+3) .progress::after { background: var(--color-mint-chip); }
 
 /* ---------- Tags: pinned, two lines with "show all", and the Feed list ---------- */
 .pin-ico { width: 12px; height: 12px; fill: currentColor; margin-right: 6px; flex: none; }
@@ -394,3 +389,9 @@ p.engine { margin: 0 0 10px; width: fit-content; }
 }
 .item.removing { overflow: hidden; height: 0 !important; padding-top: 0; padding-bottom: 0; margin-bottom: -16px; opacity: 0;
   transition: height .28s ease, padding .28s ease, margin .28s ease, opacity .2s ease; }
+
+/* Listening progress: the heard part of the card is tinted, from the left */
+.item.heard { background-image: linear-gradient(90deg, #fff9c4 var(--p), transparent var(--p)); }
+.item.heard:nth-child(5n+3) { background-image: linear-gradient(90deg, var(--color-graphite) var(--p), transparent var(--p)); }
+.item.heard.dragging { background-image: none; }
+.item:nth-child(5n+3) .item-meta .voice { color: var(--color-smoke); }
