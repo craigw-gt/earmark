@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-11", "Two new themes: Studio and VoiceBox",
+     "Settings, Appearance has two more looks. Studio is plain white with Inter type, one blue accent and soft rounded corners. VoiceBox is a bold magazine style: huge black headlines, square edges and a touch of red."),
     ("2026-12-11", "Add a tag from the article text",
      "Select a few words in an article and a button offers to add them as a tag."),
     ("2026-12-11", "Filter the library by date",

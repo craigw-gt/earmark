@@ -92,6 +92,8 @@ templates.env.globals["voice_alert"] = voice_alert
 THEMES = {  # id: (label, stylesheet, browser bar colour)
     "deconstructivist": ("Deconstructivist", "app.css", "#16151a"),
     "editorial": ("Editorial", "editorial.css", "#e5e5e5"),
+    "studio": ("Studio", "studio.css", "#ffffff"),
+    "voicebox": ("VoiceBox", "voicebox.css", "#fafafa"),
 }
 
 
