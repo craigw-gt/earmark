@@ -82,8 +82,8 @@ def helper_claim() -> dict | None:
                 continue  # the helper couldn't do this one, so the server will
             if speechify_on and not _wants_lewis(article_id):
                 continue  # the server will voice this one with Speechify
-            if _is_text(article_id):
-                continue  # pasted text: the server voices it (there's no page for the helper to fetch)
+            if _is_text(article_id) or _is_revoice(article_id):
+                continue  # pasted text or a re-voice: the server voices it (there's no page for the helper to fetch)
             _waiting.remove(article_id)
             article = db.get(article_id)
             if not article or article["status"] == "ready":
@@ -124,7 +124,7 @@ def _next_for_server() -> str | None:
     with _lock:
         for article_id in list(_waiting):
             if ((speechify_on and not _wants_lewis(article_id)) or not online or article_id in _helper["skip"]
-                    or _is_text(article_id)):
+                    or _is_text(article_id) or _is_revoice(article_id)):
                 _waiting.remove(article_id)
                 return article_id
     return None
@@ -135,6 +135,57 @@ def _next_for_server() -> str | None:
 def _is_text(article_id: str) -> bool:
     a = db.get(article_id)
     return bool(a and a.get("source") == "text")
+
+
+def _is_revoice(article_id: str) -> bool:
+    """Voiced before and being voiced again: it keeps its text, title and
+    notes, so it's never fetched again and never handed to the helper."""
+    a = db.get(article_id)
+    return bool(a and a.get("segments"))
+
+
+def revoice(article_id: str) -> None:
+    """Make an article's audio again (the refresh icon on its card). The new
+    recording replaces the old one when it's finished."""
+    db.update(article_id, status="queued", progress=0, error=None, voice_pref=None)
+    enqueue(article_id, front=True)
+
+
+def _retimer(old: list[dict], new: list[dict], old_len: float, new_len: float):
+    """Map a time in the old recording to the same place in the new one,
+    sentence by sentence, so notes and your place stay where they were."""
+    spans = {(g["p"], g["s"]): (g["start"], g["end"]) for g in new}
+
+    def move(t: float) -> float:
+        if t is None:
+            return t
+        if old_len and t >= old_len - 10:
+            return new_len  # finished stays finished
+        here = None
+        for g in old:
+            if g["start"] <= t:
+                here = g
+            else:
+                break
+        if here and (here["p"], here["s"]) in spans:
+            a, b = spans[(here["p"], here["s"])]
+            width = max(here["end"] - here["start"], 0.001)
+            share = min(max((t - here["start"]) / width, 0.0), 1.0)
+            return round(a + share * (b - a), 2)
+        return round(t * new_len / old_len, 2) if old_len else 0.0
+    return move
+
+
+def _swap_in(article_id: str, old: dict, segments: list[dict], duration: float, voice) -> None:
+    """Store a finished recording. For a re-voice, carry notes and the
+    listening place across to the new timings."""
+    fields = dict(segments=segments, duration=duration, status="ready", progress=1, voice=voice)
+    if old.get("segments"):
+        move = _retimer(old["segments"], segments, old.get("duration") or 0, duration)
+        if old.get("position") is not None:
+            fields["position"] = move(old["position"])
+        db.retime_notes(article_id, move)
+    db.update(article_id, **fields)
 
 
 def _wants_lewis(article_id: str) -> bool:
@@ -148,7 +199,7 @@ def _wants_lewis(article_id: str) -> bool:
 def _for_lewis(article_id: str) -> bool:
     """Speechify can't take this one. If the helper's there, hand it over
     (it's faster) and return True; otherwise the server reads it with Lewis."""
-    if not helper_online() or article_id in _helper["skip"] or _is_text(article_id):
+    if not helper_online() or article_id in _helper["skip"] or _is_text(article_id) or _is_revoice(article_id):
         return False
     _lewis.add(article_id)
     db.update(article_id, status="queued", progress=0)
@@ -163,8 +214,11 @@ def process(article_id: str) -> None:
     use_speechify = not _wants_lewis(article_id) and speechify.usable()
     _engine[article_id] = "Speechify" if use_speechify else "Lewis"
     db.update(article_id, status="processing", progress=0, error=None, helper_token=None, helper_at=None)
+    old = article
     try:
-        if article.get("source") == "text":
+        if article.get("segments"):
+            info = {"title": article["title"]}  # a re-voice: the text is already here
+        elif article.get("source") == "text":
             # Pasted in: nothing to fetch. Make a title from the text first,
             # since the audio opens by reading it.
             info = {"title": tags.make_title(article) or article["title"]}
@@ -173,7 +227,8 @@ def process(article_id: str) -> None:
             html = extract.fetch(article["url"])
             info = extract.extract(html, article["url"])
             db.update(article_id, **info)
-        tags.tag_later(article_id)  # picked in the background, so voicing isn't held up
+        if not old.get("segments"):
+            tags.tag_later(article_id)  # picked in the background, so voicing isn't held up
         article = db.get(article_id)
 
         last = {"p": 0.0}
@@ -191,7 +246,7 @@ def process(article_id: str) -> None:
             if speechify.fits(speechify.estimate(article)):
                 try:
                     segments, duration = speechify.render(article, voice, out, progress)
-                    db.update(article_id, segments=segments, duration=duration, status="ready", progress=1, voice=voice)
+                    _swap_in(article_id, old, segments, duration, voice)
                     log.info("ready: %s (%.0fs audio, %s)", info["title"], duration, speechify.label(voice))
                     return
                 except speechify.Unavailable as e:
@@ -203,7 +258,7 @@ def process(article_id: str) -> None:
                 return
         _engine[article_id] = "Lewis"
         segments, duration = tts.render(article, out, progress)
-        db.update(article_id, segments=segments, duration=duration, status="ready", progress=1, voice=None)
+        _swap_in(article_id, old, segments, duration, None)
         log.info("ready: %s (%.0fs audio)", info["title"], duration)
     except Cancelled:
         (config.AUDIO_DIR / f"{article_id}.mp3").unlink(missing_ok=True)

@@ -130,3 +130,42 @@ async function postJSON(url, body) {
     open(btn);
   }, true);
 })();
+
+// Refresh icon by "AI voice" on a card: makes the audio again with Speechify,
+// replacing the old recording when it's done. Asks first, saying how much of
+// the month's allowance it would use.
+(() => {
+  const ask = async (url, body) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); return null; }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Couldn't start. Try again.");
+    return data;
+  };
+  const go = async (btn) => {
+    const card = btn.closest('.item');
+    if (!card || btn.classList.contains('busy')) return;
+    const url = `/a/${card.dataset.id}/revoice`;
+    btn.classList.add('busy');
+    try {
+      const c = await ask(url, { check: true });
+      if (!c) return;
+      const n = (x) => x.toLocaleString('en-GB');
+      if (!confirm(`Voice “${btn.dataset.title}” again with ${c.voice} (Speechify)? The new recording replaces this one when it's ready. It uses about ${n(c.chars)} of the ${n(c.left)} characters left this month.`)) return;
+      if (await ask(url, {})) { toast('Voicing again'); setTimeout(() => location.reload(), 700); }
+    } catch (err) { toast(err.message); }
+    finally { btn.classList.remove('busy'); }
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.item-revoice');
+    if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    go(btn);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const btn = e.target.closest?.('.item-revoice');
+    if (!btn || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); e.stopPropagation();
+    go(btn);
+  }, true);
+})();

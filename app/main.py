@@ -345,7 +345,7 @@ def article_page(request: Request, article_id: str):
     return templates.TemplateResponse(
         request, "article.html",
         {
-            "a": article, "public": False, "audio_url": f"/a/{article_id}/audio.mp3",
+            "a": article, "public": False, "audio_url": f"/a/{article_id}/audio.mp3?v={int(article.get('duration') or 0)}",
             "intro": tts.intro_line(article) if article["status"] == "ready" else "",
             "share_url": share_url(article), "discuss_prompt": config.DISCUSS_PROMPT,
             "notes": db.notes_for(article) if article["status"] == "ready" else [],
@@ -484,6 +484,38 @@ async def rename(request: Request, article_id: str):
         raise HTTPException(400, "The title can't be empty")
     db.update(article_id, title=title)
     return {"title": title}
+
+
+@app.post("/a/{article_id}/revoice")
+async def revoice(request: Request, article_id: str):
+    """Make an article's audio again with Speechify (the refresh icon by "AI
+    voice" on its card). With {"check": true} it only says whether it can and
+    how much of the month's allowance it would use."""
+    require_login(request)
+    a = article_or_404(article_id)
+    body = await request.json() if request.headers.get("content-length") not in (None, "0") else {}
+    if a["status"] != "ready":
+        return JSONResponse({"error": "This article is still being voiced."}, status_code=409)
+    chars = speechify.estimate(a)
+    left = max(config.SPEECHIFY_MONTHLY - speechify.used(), 0)
+    if not speechify.enabled():
+        why = "Speechify isn't set up, so it would be Lewis again."
+    elif speechify.lewis_only():
+        why = "Always Lewis is switched on under Feed, Voices."
+    elif speechify.problem():
+        why = "Speechify isn't working right now. Try again later."
+    elif speechify.allowance_full():
+        why = "This month's Speechify allowance is used up. It comes back on the 1st."
+    elif not speechify.fits(chars):
+        why = "Not enough of this month's Speechify allowance is left for this article."
+    else:
+        why = ""
+    if why:
+        return JSONResponse({"error": why}, status_code=409)
+    if body.get("check"):
+        return {"chars": chars, "left": left, "voice": speechify.label(speechify.choose_voice(a["author"]))}
+    worker.revoice(article_id)
+    return {"ok": True}
 
 
 @app.post("/a/{article_id}/keywords")

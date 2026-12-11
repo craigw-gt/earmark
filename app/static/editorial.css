@@ -474,3 +474,14 @@ html.car-on, html.car-on body { overflow: hidden; }
   .item:hover .item-edit, .item-edit:focus-visible { opacity: 1; }
 }
 .rename-sheet textarea { min-height: 0; font: 500 20px/1.25 var(--font-sans); }
+
+/* Refresh icon by "AI voice": make the audio again */
+.item-revoice { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -6px -4px -6px 2px;
+  vertical-align: middle; cursor: pointer; color: inherit; border-radius: 4px; }
+.item-revoice svg { width: 13px; height: 13px; transition: transform .3s; }
+.item-revoice.busy svg { animation: revoice-spin .8s linear infinite; }
+@keyframes revoice-spin { to { transform: rotate(360deg); } }
+@media (hover: hover) { .item-revoice:hover svg { transform: rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .item-revoice svg, .item-revoice.busy svg { transition: none; animation: none; } }
+@media (hover: hover) { .item-revoice:hover { color: #000; } }
+@media (hover: hover) { .item:nth-child(5n+3) .item-revoice:hover { color: #fff; } }

@@ -296,6 +296,13 @@ def update_note(article_id: str, note_id: int, text: str) -> bool:
         return cur.rowcount > 0
 
 
+def retime_notes(article_id: str, move) -> None:
+    """Move every note on an article to a new time (after its audio is remade)."""
+    with db() as c:
+        for r in c.execute("SELECT id, at FROM notes WHERE article_id=?", (article_id,)).fetchall():
+            c.execute("UPDATE notes SET at=? WHERE id=?", (move(r["at"]), r["id"]))
+
+
 def delete_note(article_id: str, note_id: int) -> bool:
     with db() as c:
         return c.execute("DELETE FROM notes WHERE id=? AND article_id=?", (note_id, article_id)).rowcount > 0
