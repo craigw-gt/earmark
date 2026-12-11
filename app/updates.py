@@ -6,6 +6,12 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-11", "Add a tag from the article text",
+     "Select a few words in an article and a button offers to add them as a tag."),
+    ("2026-12-11", "Filter the library by date",
+     "Under the filters in the library, pick when articles were added: the last 3, 6 or 12 months, or older than that."),
+    ("2026-12-11", "Help, and a cog for Settings",
+     "The Feed page is now called Settings, reached by the cog at the top right. It has a new Help card explaining how everything works."),
     ("2026-12-11", "Voice an article again",
      "A small refresh icon now sits beside \"AI voice\" on each card. Tap it to remake the audio with Speechify, for example to replace a Lewis recording. It tells you how much of the month's allowance it will use first, and your notes and listening place move across to the new recording."),
     ("2026-12-10", "Rename from the card",

@@ -485,3 +485,26 @@ html.car-on, html.car-on body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .item-revoice svg, .item-revoice.busy svg { transition: none; animation: none; } }
 @media (hover: hover) { .item-revoice:hover { color: #000; } }
 @media (hover: hover) { .item:nth-child(5n+3) .item-revoice:hover { color: #fff; } }
+
+/* Library: filter by when articles were added */
+.when-row { align-items: center; gap: 6px; margin-top: -8px; }
+.when-label { font: 500 12px/1 var(--font-mono, monospace); color: var(--color-slate); margin-right: 4px; }
+.when-row .pill { padding: 6px 12px; font-size: 13px; }
+
+/* Settings: a cog in the top bar */
+.topbar nav a.nav-cog { display: inline-grid; place-items: center; padding: 8px 10px; vertical-align: middle; }
+.nav-cog svg { width: 20px; height: 20px; display: block; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .nav-cog svg { transition: transform .4s; } .nav-cog:hover svg { transform: rotate(60deg); } }
+
+/* Help card */
+.help h3 { font: 600 17px/1.25 var(--font-sans); letter-spacing: -0.01em; margin: 24px 0 6px; }
+.help ul { padding-left: 20px; margin: 0 0 4px; }
+
+/* Add a tag from selected words in an article */
+.tag-pick { position: absolute; z-index: 30; max-width: calc(100vw - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tag-pick[hidden] { display: none; }
+.tag-pick { padding: 10px 16px; border: 0; border-radius: var(--r-pill); background: #000; color: #fff; font: 500 14px/1 var(--font-sans); box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.tag-pick:disabled { background: var(--color-mist-gray); color: var(--color-slate); cursor: default; }
+.when-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px 2px 5px; margin-left: -2px; margin-right: -2px; }
+.when-row::-webkit-scrollbar { display: none; }
+.when-row > * { flex: none; }

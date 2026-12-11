@@ -1,7 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Podcast feed · {{ app_name }}{% endblock %}
+{% block title %}Settings · {{ app_name }}{% endblock %}
 {% block main %}
-<h1 class="sr">Feed</h1>
+<h1 class="sr">Settings</h1>
+<details class="card prose fold-card help" id="help">
+  <summary><h2>Help</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
+  <p>Earmark turns articles into audio you can listen to, with the text, your notes and tags kept together in your library.</p>
+
+  <h3>Adding articles</h3>
+  <ul>
+    <li><strong>Links:</strong> paste one link, or up to 25 (one per line), on the Add page. They're voiced one after another, and each card shows how many are ahead of it.</li>
+    <li><strong>Text:</strong> paste the words of a post instead, such as a LinkedIn post. Earmark spots text (30 words or more) and says so as you paste; tap the switch if it guesses wrong. It writes a title for you and turns hashtags into tags.</li>
+    <li><strong>From your phone:</strong> once Earmark is installed, choose it in any app's Share menu.</li>
+    <li><strong>Read by Lewis:</strong> tick this on the Add page to save your Speechify allowance for articles you'll only refer to.</li>
+  </ul>
+
+  <h3>Listening</h3>
+  <ul>
+    <li>The highlighted sentence follows along as it plays. Tap any sentence, or the "In brief" summary, to play from there.</li>
+    <li>Your place is saved as you listen, so another device carries on where you left off.</li>
+    <li><strong>Autoplay</strong> moves on to the next unheard article in the list you came from. Turn it off under Playback.</li>
+    <li><strong>Car mode</strong> (under the player) gives you two huge buttons: Note, to dictate a note hands-free, and Play/Pause. It keeps the screen on.</li>
+    <li>Prefer a podcast app? See "Listen in your podcast app" below.</li>
+  </ul>
+
+  <h3>Notes</h3>
+  <p>Tap <strong>Note</strong> while listening: playback pauses, and resumes when you save. Notes are pinned to that moment in the text, and the library search covers them too.</p>
+
+  <h3>Your library</h3>
+  <ul>
+    <li>Search covers titles, text, tags and notes. Filter by <strong>Unheard</strong>, <strong>Favourites</strong>, a tag, or when you added it.</li>
+    <li>Drag the grip on the right of a card to put the library in your own order.</li>
+    <li>On a card, the <strong>pencil</strong> renames an article and the <strong>bin</strong> deletes it. With a mouse they appear when you point at the card.</li>
+    <li>The tint behind a card shows how much you've heard.</li>
+  </ul>
+
+  <h3>Tags</h3>
+  <ul>
+    <li>Each article gets up to 6 tags: your <strong>Tag topics</strong> it's about, plus people, companies and products it mentions.</li>
+    <li>Add or remove tags on an article page. To make a tag from the article's own words, select them and tap <strong>Add as tag</strong>.</li>
+    <li>Deactivate a tag under "Tags in your library" and it's never added again. Reactivate it to add it back wherever it fits.</li>
+  </ul>
+
+  <h3>Voices</h3>
+  <ul>
+    <li>Articles are read by a Speechify voice while this month's free allowance lasts, then by Lewis. The same author always gets the same voice.</li>
+    <li>The refresh icon beside "AI voice" on a card makes the audio again with Speechify, for example to replace a Lewis recording. It says how much of the allowance it will use first.</li>
+    <li>"Voices" below shows how much of the allowance is used.</li>
+  </ul>
+</details>
+
 <details class="card prose fold-card" id="podcast">
   <summary><h2>Listen in your podcast app</h2><svg class="fold-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></summary>
   <p>Every finished article appears in a private podcast feed, with the text attached as a synced transcript. Use it for lock-screen controls, offline listening and a queue.</p>
@@ -218,7 +265,7 @@
 {% endblock %}
 {% block scripts %}
 <script>
-  // Feed cards open and close. Each remembers how you left it; a link to a
+  // Settings cards open and close. Each remembers how you left it; a link to a
   // card (such as /settings#voice) opens that one.
   (() => {
     const cards = [...document.querySelectorAll('details.fold-card')];

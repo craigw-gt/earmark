@@ -181,8 +181,13 @@ def delete(article_id: str) -> None:
         c.execute("DELETE FROM articles WHERE id=?", (article_id,))
 
 
+# Library date filter (by date added): id: (label, months, older than that?)
+WHEN = {"3m": ("3 months", 3, False), "6m": ("6 months", 6, False),
+        "12m": ("12 months", 12, False), "older": ("Older", 12, True)}
+
+
 def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int = 200,
-           ordered: bool = False, unheard: bool = False) -> list[dict]:
+           ordered: bool = False, unheard: bool = False, when: str = "") -> list[dict]:
     """Articles, newest first, or in the owner's dragged order when ordered is set."""
     sql = ("SELECT *, (SELECT COUNT(*) FROM notes n WHERE n.article_id = articles.id) AS note_count"
            " FROM articles WHERE 1=1")
@@ -199,6 +204,10 @@ def search(q: str = "", keyword: str = "", favourites: bool = False, limit: int 
         sql += " AND favourite=1"
     if unheard:  # not listened to the end (within 10 seconds, as on the cards)
         sql += " AND NOT (position IS NOT NULL AND duration IS NOT NULL AND position >= duration - 10)"
+    if when in WHEN:  # when it was added: within the last n months, or before that
+        cutoff = time.time() - WHEN[when][1] * 30.44 * 86400
+        sql += " AND added_at < ?" if WHEN[when][2] else " AND added_at >= ?"
+        args.append(cutoff)
     sql += " ORDER BY COALESCE(sort_key, added_at) DESC, added_at DESC LIMIT ?" if ordered else " ORDER BY added_at DESC LIMIT ?"
     args.append(limit)
     with db() as c:

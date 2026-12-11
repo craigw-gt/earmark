@@ -160,6 +160,7 @@
   // Tap a sentence to jump to it
   document.getElementById('transcript').addEventListener('click', (e) => {
     const el = e.target.closest('.s');
+    if (!getSelection().isCollapsed) return; // selecting words (to add a tag), not jumping
     if (el?.dataset.start) { audio.currentTime = Number(el.dataset.start); if (audio.paused) audio.play(); }
   });
 
@@ -548,6 +549,46 @@
     kwInput.value = '';
     saveKeywords([...currentKeywords(), k]);
   });
+
+  // Select a few words in the article to add them as a tag. A small button
+  // appears just below the selection (below, so it clears a phone's own menu).
+  (() => {
+    const old = window.earmarkTagPick;
+    if (old) { document.removeEventListener('selectionchange', old.onChange); old.btn.remove(); }
+    const text = document.getElementById('transcript');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tag-pick'; btn.hidden = true;
+    document.body.append(btn);
+    let picked = '';
+    const clean = (t) => t.replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, '').trim();
+    const place = () => {
+      const sel = getSelection();
+      if (sel.isCollapsed || !sel.rangeCount || !text.contains(sel.anchorNode) || !text.contains(sel.focusNode)) { btn.hidden = true; return; }
+      picked = clean(sel.toString());
+      const words = picked ? picked.split(' ').length : 0;
+      if (!picked || picked.length > 40 || words > 5) { btn.hidden = true; return; }
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      const have = currentKeywords().some((k) => k.toLowerCase() === picked.toLowerCase());
+      btn.textContent = have ? `“${picked}” is already a tag` : `+ Add “${picked}” as a tag`;
+      btn.disabled = have;
+      btn.hidden = false;
+      const w = btn.offsetWidth;
+      btn.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      btn.style.top = (r.bottom + scrollY + 12) + 'px';
+    };
+    let t;
+    const onChange = () => { clearTimeout(t); t = setTimeout(place, 250); };
+    document.addEventListener('selectionchange', onChange);
+    btn.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the selection
+    btn.addEventListener('click', async () => {
+      if (!picked) return;
+      btn.hidden = true;
+      getSelection().removeAllRanges();
+      try { await saveKeywords([...currentKeywords(), picked]); toast(`Tagged “${picked}”`); }
+      catch { toast("Couldn't add the tag. Try again."); }
+    });
+    window.earmarkTagPick = { onChange, btn };
+  })();
 
   // Sharing a single article
   const box = document.getElementById('sharebox');

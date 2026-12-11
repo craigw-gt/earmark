@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/{{ t.css }}?v=52">
+  <link rel="stylesheet" href="/static/{{ t.css }}?v=53">
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
   {% block header %}
@@ -18,7 +18,7 @@
     <nav>
       <a href="/" class="{% if request.url.path == '/' %}on{% endif %}">Add</a>
       <a href="/library" class="{% if request.url.path.startswith('/library') %}on{% endif %}">Library</a>
-      <a href="/settings" class="{% if request.url.path.startswith('/settings') %}on{% endif %}" aria-label="Settings">Feed</a>
+      <a href="/settings" class="nav-cog{% if request.url.path.startswith('/settings') %} on{% endif %}" aria-label="Settings" title="Settings"{% if request.url.path.startswith('/settings') %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg></a>
     </nav>
   </header>
   {% endblock %}
@@ -30,7 +30,7 @@
   {% endif %}{% endif %}
   <main>{% block main %}{% endblock %}</main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
   {% block scripts %}{% endblock %}
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 </body>

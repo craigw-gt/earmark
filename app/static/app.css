@@ -501,3 +501,27 @@ html.car-on, html.car-on body { overflow: hidden; }
 @media (hover: hover) { .item-revoice:hover svg { transform: rotate(180deg); } }
 @media (prefers-reduced-motion: reduce) { .item-revoice svg, .item-revoice.busy svg { transition: none; animation: none; } }
 @media (hover: hover) { .item-revoice:hover { color: var(--accent); } }
+
+/* Library: filter by when articles were added */
+.when-row { align-items: center; gap: 6px; margin-top: -4px; }
+.when-label { font: 700 11px/1 var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-right: 2px; }
+.when-row .pill { padding: 4px 9px; font-size: 11px; }
+.when-row .pill.on, .when-row .pill:nth-child(2).on { background: var(--text); color: var(--bg); }
+
+/* Settings: a cog in the top bar */
+.topbar nav a.nav-cog { display: inline-grid; place-items: center; padding: 4px 8px; vertical-align: middle; }
+.nav-cog svg { width: 18px; height: 18px; display: block; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .nav-cog svg { transition: transform .4s; } .nav-cog:hover svg { transform: rotate(60deg); } }
+
+/* Help card */
+.help h3 { font: 900 15px/1.2 var(--display, inherit); text-transform: uppercase; letter-spacing: .02em; margin: 22px 0 6px; }
+.help ul { padding-left: 20px; margin: 0 0 4px; }
+
+/* Add a tag from selected words in an article */
+.tag-pick { position: absolute; z-index: 30; max-width: calc(100vw - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tag-pick[hidden] { display: none; }
+.tag-pick { padding: 8px 12px; border: var(--rule); background: var(--text); color: var(--bg); font: 700 12px/1 var(--body); text-transform: uppercase; letter-spacing: .06em; box-shadow: 4px 4px 0 var(--accent); }
+.tag-pick:disabled { background: var(--surface); color: var(--text-muted); box-shadow: none; cursor: default; }
+.when-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px 2px 5px; margin-left: -2px; margin-right: -2px; }
+.when-row::-webkit-scrollbar { display: none; }
+.when-row > * { flex: none; }

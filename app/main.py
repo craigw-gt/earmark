@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from xml.sax.saxutils import escape
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -317,14 +317,23 @@ def share_target(request: Request, url: str = "", text: str = "", title: str = "
 
 
 @app.get("/library")
-def library(request: Request, q: str = "", kw: str = "", fav: int = 0, unheard: int = 0):
+def library(request: Request, q: str = "", kw: str = "", fav: int = 0, unheard: int = 0, when: str = ""):
     require_login(request)
     fav, unheard = bool(fav), bool(unheard) and not fav
-    items = db.search(q=q.strip(), keyword=kw, favourites=fav, unheard=unheard, ordered=True)
+    when = when if when in db.WHEN else ""
+    items = db.search(q=q.strip(), keyword=kw, favourites=fav, unheard=unheard, when=when, ordered=True)
+    here = {"q": q, "kw": kw, "fav": int(fav), "unheard": int(unheard), "when": when}
+
+    def link(**change) -> str:
+        """This library view's address with some filters changed."""
+        params = {k: v for k, v in {**here, **change}.items() if v}
+        return "/library" + ("?" + urlencode(params) if params else "")
+
     return templates.TemplateResponse(
         request, "library.html",
-        {"items": items, "q": q, "kw": kw, "fav": fav, "unheard": unheard, "keywords": tags_in_order(),
-         "draggable": not (q.strip() or kw or fav or unheard) and len(items) > 1},
+        {"items": items, "q": q, "kw": kw, "fav": fav, "unheard": unheard, "when": when, "whens": db.WHEN,
+         "link": link, "keywords": tags_in_order(),
+         "draggable": not (q.strip() or kw or fav or unheard or when) and len(items) > 1},
     )
 
 
@@ -361,12 +370,13 @@ def finished(a: dict) -> bool:
 
 
 @app.get("/a/{article_id}/next")
-def next_article(request: Request, article_id: str, q: str = "", kw: str = "", fav: int = 0):
+def next_article(request: Request, article_id: str, q: str = "", kw: str = "", fav: int = 0, when: str = ""):
     """For autoplay: the next article down the list this one was opened from
     (the library in your dragged order, with its search, tag or Favourites
     filter if it had one), skipping ones already listened to or not voiced yet."""
     require_login(request)
-    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), limit=1000, ordered=True)
+    items = db.search(q=q.strip(), keyword=kw, favourites=bool(fav), when=when if when in db.WHEN else "",
+                      limit=1000, ordered=True)
     if article_id not in [a["id"] for a in items]:
         items = db.search(limit=1000, ordered=True)
     ids = [a["id"] for a in items]
@@ -501,7 +511,7 @@ async def revoice(request: Request, article_id: str):
     if not speechify.enabled():
         why = "Speechify isn't set up, so it would be Lewis again."
     elif speechify.lewis_only():
-        why = "Always Lewis is switched on under Feed, Voices."
+        why = "Always Lewis is switched on under Settings, Voices."
     elif speechify.problem():
         why = "Speechify isn't working right now. Try again later."
     elif speechify.allowance_full():
