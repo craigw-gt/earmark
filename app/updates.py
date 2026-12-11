@@ -8,8 +8,6 @@ it means for you.
 UPDATES = [
     ("2026-12-11", "Voice an article again",
      "A small refresh icon now sits beside \"AI voice\" on each card. Tap it to remake the audio with Speechify, for example to replace a Lewis recording. It tells you how much of the month's allowance it will use first, and your notes and listening place move across to the new recording."),
-    ("2026-12-10", "Speechify allowance corrected",
-     "Speechify's free plan now gives 50,000 characters a month, not 333,000, so Feed shows the right figure and Lewis takes over just before it runs out."),
     ("2026-12-10", "Rename from the card",
      "A pencil now sits beside the bin on Home and Library cards. Tap it to change an article's title. The audio isn't remade, so it still opens with the old title."),
     ("2026-12-10", "Paste text, not just links",

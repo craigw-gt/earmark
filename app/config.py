@@ -37,7 +37,7 @@ HELPER_NAME = _env("HELPER_NAME", "your computer")  # shown as "Voicing on your 
 # Article text is sent to Speechify. Without a key, Lewis (Kokoro) reads everything.
 SPEECHIFY_API_KEY = _env("SPEECHIFY_API_KEY")
 SPEECHIFY_MODEL = _env("SPEECHIFY_MODEL", "simba-3.5")
-SPEECHIFY_MONTHLY = int(_env("SPEECHIFY_MONTHLY", "50000"))  # free characters a month on that model
+SPEECHIFY_MONTHLY = int(_env("SPEECHIFY_MONTHLY", "333000"))  # free characters a month on that model
 
 # Days a login lasts on a device
 SESSION_DAYS = int(_env("SESSION_DAYS", "90"))
