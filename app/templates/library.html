@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Library · {{ app_name }}{% endblock %}
+{% block bodyclass %}wide library{% endblock %}
 {% block main %}
+<div class="lib-side">
 <form class="filters" method="get" action="/library">
   <input type="search" name="q" value="{{ q }}" placeholder="Search titles, text and keywords" aria-label="Search">
   {% if kw %}<input type="hidden" name="kw" value="{{ kw }}">{% endif %}
@@ -28,6 +30,7 @@
   </button>
 </div>
 {% endif %}
+</div>
 
 <div class="list{% if draggable %} sortable{% endif %}" data-poll="{{ items|selectattr('status','in',['queued','processing'])|list|length }}">
   {% for a in items %}{% include "_item.html" %}{% else %}
@@ -38,21 +41,22 @@
 {% block scripts %}
 {% if draggable %}<script src="/static/reorder.js?v=2"></script>{% endif %}
 <script>
-  // Tag list: at most two lines, with a chevron to show the rest
+  // Tag list: at most two lines (more in the wide-screen sidebar, set by --tag-lines), with a chevron for the rest
   (() => {
     const list = document.getElementById('tagList'), more = document.getElementById('tagMore');
     if (!list || !more) return;
     const label = more.querySelector('.chev-label'), total = label.textContent;
-    const twoLines = () => {
+    const cutoff = () => {
+      const max = Number(getComputedStyle(list).getPropertyValue('--tag-lines')) || 2;
       const chips = [...list.children];
       const tops = [...new Set(chips.map((c) => c.offsetTop))].sort((a, b) => a - b);
-      if (tops.length <= 2) return null;
-      return tops[2] - list.firstElementChild.offsetTop; // height up to the third line
+      if (tops.length <= max) return null;
+      return tops[max] - list.firstElementChild.offsetTop; // height up to the first hidden line
     };
     const fit = () => {
       if (more.getAttribute('aria-expanded') === 'true') { list.style.maxHeight = list.scrollHeight + 'px'; return; }
       list.style.maxHeight = 'none';
-      const h = twoLines();
+      const h = cutoff();
       more.hidden = h === null;
       list.style.maxHeight = h === null ? 'none' : (h - 2) + 'px';
     };

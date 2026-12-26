@@ -1,0 +1,96 @@
+/* Earmark: how pages adapt to the screen, shared by every theme. Loaded after the
+   theme's own stylesheet, so only sizes and positions belong here, never colours or type.
+     up to 380px              small phones: a tighter top bar
+     560px+ and short         a phone on its side: slim player, side-by-side car mode
+     960px+                   Add beside Recent, library filters in a sidebar
+     1100px+                  article with its tools, summary and notes alongside */
+
+:root { --bar: 76px; --head: 76px; --wide: 1160px; }               /* --bar: clear of the sticky top bar */
+html[data-theme=editorial] { --bar: 16px; --head: 136px; }   /* its tall top bar scrolls away */
+.lib-side, .doc-side { display: contents; }          /* only become columns when there's room */
+
+.when-row { position: relative; }                    /* keeps its screen-reader labels from widening the page */
+.card.prose.fold-card[open] { transform: none; }     /* a tilt on a tall card swings its corners off the screen */
+body main > .car { max-width: none; margin: 0; }     /* always the full screen */
+.filters input[type=search] { text-overflow: ellipsis; }
+
+/* ---------- small phones ---------- */
+@media (max-width: 380px) {
+  .topbar { gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .topbar .brand { font-size: 18px; }
+  .topbar .brand .mark { width: 20px; height: 20px; }
+  .topbar nav { gap: 0; }
+  .topbar nav a, .topbar nav a.nav-cog { padding-left: 7px; padding-right: 7px; letter-spacing: 0; }
+}
+@media (max-width: 310px) {
+  .topbar .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .note-btn, .speed, .spacer { width: 64px; }
+  .controls { gap: 2px; }
+}
+
+/* ---------- the player in one row: wide screens, and phones on their side ---------- */
+@media (min-width: 960px), (min-width: 560px) and (max-height: 500px) {
+  .player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 24px; align-items: center;
+    padding-left: max(16px, calc((100% - var(--wide)) / 2 + 16px), env(safe-area-inset-left));
+    padding-right: max(16px, calc((100% - var(--wide)) / 2 + 16px), env(safe-area-inset-right)); }
+  body main > .player { max-width: none; }
+  .player > * { margin: 0; max-width: none; }
+  .player-row { grid-area: 1 / 1 / 3 / 2; gap: 12px; }
+  .player input[type=range] { grid-area: 1 / 2; align-self: end; }
+  .player .times { grid-area: 2 / 2; align-self: start; }
+  .player-foot { grid-area: 1 / 3 / 3 / 4; flex-direction: column; align-items: flex-start; gap: 0; }
+  .player .speed { width: 56px; }
+  body.reading main { padding-bottom: 140px; }
+  body.reading .toast { bottom: 110px; }
+}
+
+/* ---------- a phone on its side ---------- */
+@media (min-width: 560px) and (max-height: 500px) {
+  :root { --bar: 16px; }
+  .topbar { position: relative; }
+  html[data-theme=editorial] .topbar { height: 5rem; }
+  .player { padding-top: 4px; padding-bottom: max(6px, env(safe-area-inset-bottom)); column-gap: 16px; }
+  .controls .play { width: 48px; height: 48px; }
+  .car { grid-template-columns: 2fr 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .car-bar { grid-column: 1 / -1; }
+  .car-big { font-size: min(9vw, 72px); }
+  .sheet { max-height: 100dvh; overflow-y: auto; }
+  .sheet textarea { min-height: 72px; }
+}
+
+/* ---------- desktop and landscape tablets ---------- */
+@media (min-width: 960px) {
+  body.wide main { max-width: var(--wide); display: grid; column-gap: 48px; align-items: start; }
+  body.wide main > * { max-width: none; margin-left: 0; margin-right: 0; min-width: 0; }
+  body.wide .topbar { padding-left: max(16px, calc((100% - var(--wide)) / 2 + 16px)); padding-right: max(16px, calc((100% - var(--wide)) / 2 + 16px)); }
+  html[data-theme=editorial] body.wide .topbar { max-width: var(--wide); padding-left: 16px; padding-right: 16px; }
+  body.wide .alert { max-width: calc(var(--wide) - 32px); }
+
+  body.home main { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  body.library main { grid-template-columns: 300px minmax(0, 1fr); }
+  .library .list { margin-top: 0; }
+  .lib-side { display: block; position: sticky; top: var(--bar); max-height: calc(100dvh - var(--head) - 16px); overflow-y: auto;
+    scrollbar-width: thin; padding: 4px 8px 16px 4px; }
+  .lib-side .when-row { flex-wrap: wrap; overflow: visible; }
+  .lib-side .when-label { flex-basis: 100%; }
+  .lib-side .chips.fold { --tag-lines: 8; }
+
+  body .sheet, body main > .sheet { margin: auto; max-width: 600px; padding: 24px; }
+}
+@media (min-width: 960px) and (min-height: 760px) {
+  body.home .hero { position: sticky; top: var(--bar); }
+}
+
+/* ---------- articles: a side column for tools, summary and notes ---------- */
+@media (min-width: 1100px) {
+  body.article main { max-width: var(--wide); }
+  body.article main > .doc { max-width: none; }
+  body.article .topbar { padding-left: max(16px, calc((100% - var(--wide)) / 2 + 16px)); padding-right: max(16px, calc((100% - var(--wide)) / 2 + 16px)); }
+  html[data-theme=editorial] body.article .topbar { max-width: var(--wide); padding-left: 16px; padding-right: 16px; }
+  .article .doc { display: grid; grid-template-columns: minmax(0, 700px) 340px; grid-template-rows: auto 1fr; justify-content: space-between; column-gap: 48px; }
+  .article .doc-head { grid-area: 1 / 1; }
+  .article .doc-head h1 { font-size: 3.25rem; }
+  .article .transcript { grid-area: 2 / 1; }
+  .article .doc-side { display: block; grid-area: 1 / 2 / 3 / 3; align-self: start; position: sticky; top: var(--bar);
+    max-height: calc(100dvh - var(--head) - 120px); overflow-y: auto; scrollbar-width: thin; padding: 0 8px 16px; }
+}

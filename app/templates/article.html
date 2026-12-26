@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ a.title or 'Article' }} · {{ app_name }}{% endblock %}
-{% block bodyclass %}reading{% if public %} public{% endif %}{% endblock %}
+{% block bodyclass %}reading{% if a.status == 'ready' %} article{% endif %}{% if public %} public{% endif %}{% endblock %}
 {% block header %}
 {% if public %}
 <header class="topbar"><span class="brand">{% include "_mark.html" %}<span>{{ app_name }}</span></span><span class="muted small">Shared with you</span></header>
@@ -35,6 +35,7 @@
   {% endif %}
 
   {% if a.status == 'ready' %}
+  <div class="doc-side">
   <div class="actions">
     <button class="btn primary" id="discussBtn" type="button">Discuss with Claude</button>
     <button class="btn" id="copyBtn" type="button">Copy text</button>
@@ -76,6 +77,8 @@
     <ol class="note-list" id="noteList"></ol>
   </section>
   {% endif %}
+
+  </div>
 
   <div class="transcript" id="transcript">
     {% if intro %}<p class="intro"><span class="s" data-i="0">{{ intro }}</span></p>{% endif %}

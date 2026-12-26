@@ -6,6 +6,8 @@ it means for you.
 """
 
 UPDATES = [
+    ("2026-12-26", "Earmark fits every screen",
+     "On a computer or a tablet on its side, Add sits next to Recent, the library's filters and tags have their own column, and an article's buttons, summary and notes sit beside the text. Turn your phone on its side and the player shrinks to one slim row. The top bar now fits small phones too."),
     ("2026-12-11", "Two new themes: Studio and VoiceBox",
      "Settings, Appearance has two more looks. Studio is plain white with Inter type, one blue accent and soft rounded corners. VoiceBox is a bold magazine style: huge black headlines, square edges and a touch of red."),
     ("2026-12-11", "Add a tag from the article text",
